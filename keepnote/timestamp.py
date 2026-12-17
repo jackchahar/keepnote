@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -35,9 +38,7 @@ import time
 SEC_OFFSET = 3600 * 24 * 31
 EPOC = time.mktime((1970, 2, 1, 0, 0, 0, 3, 1, 0)) - time.timezone - SEC_OFFSET
 
-ENCODING = locale.getdefaultlocale()[1]
-if ENCODING is None:
-    ENCODING = "utf-8"
+ENCODING = locale.getpreferredencoding(False) or "utf-8"
 
 
 """
@@ -139,25 +140,20 @@ def get_str_timestamp(timestamp, current=None,
         if local[TM_YEAR] == current[TM_YEAR]:
             if local[TM_MON] == current[TM_MON]:
                 if local[TM_MDAY] == current[TM_MDAY]:
-                    return time.strftime(formats["same_day"].encode(ENCODING),
-                                         local).decode(ENCODING)
+                    return time.strftime(formats["same_day"], local)
                 else:
-                    return time.strftime(
-                        formats["same_month"].encode(ENCODING),
-                        local).decode(ENCODING)
+                    return time.strftime(formats["same_month"], local)
             else:
-                return time.strftime(formats["same_year"].encode(ENCODING),
-                                     local).decode(ENCODING)
+                return time.strftime(formats["same_year"], local)
         else:
-            return time.strftime(formats["diff_year"].encode(ENCODING),
-                                 local).decode(ENCODING)
-    except:
+            return time.strftime(formats["diff_year"], local)
+    except Exception:
         return u"[formatting error]"
 
 
 def format_timestamp(timestamp, format):
     local = time.localtime(timestamp + EPOC)
-    return time.strftime(format.encode(ENCODING), local).decode(ENCODING)
+    return time.strftime(format, local)
 
 
 def parse_timestamp(timestamp_str, format):

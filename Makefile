@@ -5,10 +5,10 @@
 #
 
 PKG=keepnote
-VERSION:=$(shell python -c 'import keepnote; print keepnote.PROGRAM_VERSION_TEXT')
+VERSION:=$(shell python3 -c 'import keepnote; print(keepnote.PROGRAM_VERSION_TEXT)')
 
 # build programs
-PYTHON=python
+PYTHON=python3
 
 VENV_DIR=env
 VENV=. $(VENV_DIR)/bin/activate
@@ -46,8 +46,8 @@ WINEXE=$(WINDIR)/$(PKG).exe
 WININSTALLER_SRC=installer.iss
 
 
-# personal www paths
-WWW=/var/www/dev/rasm/keepnote
+# release output directory
+WWW=./dist
 
 .PHONY: all dev venv sdist rpm deb ebuild clean cq test teardown help share \
 	winebuild wineinstaller winclean contribs \

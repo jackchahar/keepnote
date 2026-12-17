@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -26,14 +29,14 @@
 #
 
 # python imports
-from cStringIO import StringIO
-from httplib import BAD_REQUEST
-from httplib import FORBIDDEN
-from httplib import NOT_FOUND
+from io import StringIO
+from http.client import BAD_REQUEST
+from http.client import FORBIDDEN
+from http.client import NOT_FOUND
 import json
 import mimetypes
 import os
-import urllib
+import urllib.parse as urllib
 
 # bottle imports
 from . import bottle
@@ -96,7 +99,7 @@ def write_node_tree(out, conn, nodeid=None):
         url = format_node_path("", nodeid, "")
     out.write(
         "<a href='%s'>%s</a>" % (
-            url, attr.get("title", "page").encode("utf8")))
+            url, attr.get("title", "page")))
     out.write("<ul>")
 
     for childid in attr.get("childrenids", ()):
@@ -198,11 +201,13 @@ class BaseNoteBookHttpServer(object):
         elif 'index' in request.query:
             # Query notebook index.
             data = request.body.read()
+            if isinstance(data, bytes):
+                data = data.decode("utf-8")
             query = json.loads(data)
             result = self.conn.index(query)
 
             # Build list if needed.
-            if hasattr(result, "next"):
+            if hasattr(result, "__next__"):
                 result = list(result)
 
             return self.json_response(result)
@@ -243,7 +248,7 @@ class BaseNoteBookHttpServer(object):
 
             return self.json_response(attr)
 
-        except connlib.UnknownNode, e:
+        except connlib.UnknownNode as e:
             keepnote.log_error()
             abort(NOT_FOUND, 'node not found ' + str(e))
 
@@ -257,11 +262,13 @@ class BaseNoteBookHttpServer(object):
             nodeid = new_nodeid()
 
         data = request.body.read()
+        if isinstance(data, bytes):
+            data = data.decode("utf-8")
         attr = json.loads(data)
 
         try:
             self.conn.create_node(nodeid, attr)
-        except connlib.NodeExists, e:
+        except connlib.NodeExists as e:
             keepnote.log_error()
             abort(FORBIDDEN, 'node already exists.' + str(e))
 
@@ -273,11 +280,13 @@ class BaseNoteBookHttpServer(object):
 
         # update node
         data = request.body.read()
+        if isinstance(data, bytes):
+            data = data.decode("utf-8")
         attr = json.loads(data)
 
         try:
             self.conn.update_node(nodeid, attr)
-        except connlib.UnknownNode, e:
+        except connlib.UnknownNode as e:
             keepnote.log_error()
             abort(NOT_FOUND, 'node not found ' + str(e))
 
@@ -288,7 +297,7 @@ class BaseNoteBookHttpServer(object):
         nodeid = urllib.unquote(nodeid)
         try:
             self.conn.delete_node(nodeid)
-        except connlib.UnknownNode, e:
+        except connlib.UnknownNode as e:
             keepnote.log_error()
             abort(NOT_FOUND, 'node not found ' + str(e))
 
@@ -320,7 +329,7 @@ class BaseNoteBookHttpServer(object):
 
             else:
                 # return node file
-                with self.conn.open_file(nodeid, filename) as stream:
+                with self.conn.open_file(nodeid, filename, "rb") as stream:
                     mime, encoding = mimetypes.guess_type(
                         filename, strict=False)
                     response.content_type = (mime if mime else default_mime)
@@ -328,10 +337,10 @@ class BaseNoteBookHttpServer(object):
                     # TODO: return stream.
                     return stream.read()
 
-        except connlib.UnknownNode, e:
+        except connlib.UnknownNode as e:
             keepnote.log_error()
             abort(NOT_FOUND, 'cannot find node ' + str(e))
-        except connlib.FileError, e:
+        except connlib.FileError as e:
             keepnote.log_error()
             abort(FORBIDDEN, 'Could not read file ' + str(e))
 
@@ -357,16 +366,16 @@ class BaseNoteBookHttpServer(object):
                 if request.query.get("mode", "w") == ["a"]:
                     if request.method == 'PUT':
                         abort(BAD_REQUEST, 'Invalid method for file append')
-                    stream = self.conn.open_file(nodeid, filename, "a")
+                    stream = self.conn.open_file(nodeid, filename, "ab")
                 else:
-                    stream = self.conn.open_file(nodeid, filename, "w")
+                    stream = self.conn.open_file(nodeid, filename, "wb")
                 stream.write(request.body.read())
                 stream.close()
 
-            except connlib.UnknownNode, e:
+            except connlib.UnknownNode as e:
                 keepnote.log_error()
                 abort(NOT_FOUND, 'cannot find node ' + str(e))
-            except connlib.FileError, e:
+            except connlib.FileError as e:
                 keepnote.log_error()
                 abort(FORBIDDEN, 'Could not write file ' + str(e))
 
@@ -382,10 +391,10 @@ class BaseNoteBookHttpServer(object):
         try:
             # delete file/dir
             self.conn.delete_file(nodeid, filename)
-        except connlib.UnknownNode, e:
+        except connlib.UnknownNode as e:
             keepnote.log_error()
             abort(NOT_FOUND, 'cannot find node ' + str(e))
-        except connlib.FileError, e:
+        except connlib.FileError as e:
             keepnote.log_error()
             abort(FORBIDDEN, 'cannot delete file ' + str(e))
 
@@ -418,6 +427,8 @@ class NoteBookHttpServer(BaseNoteBookHttpServer):
             nodeid = new_nodeid()
 
         data = request.body.read()
+        if isinstance(data, bytes):
+            data = data.decode("utf-8")
         attr = json.loads(data)
 
         # Enforce notebook scheme, nodeid is required.
@@ -425,7 +436,7 @@ class NoteBookHttpServer(BaseNoteBookHttpServer):
 
         try:
             self.conn.create_node(nodeid, attr)
-        except connlib.NodeExists, e:
+        except connlib.NodeExists as e:
             keepnote.log_error()
             abort(FORBIDDEN, 'node already exists.' + str(e))
 

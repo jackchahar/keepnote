@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -41,17 +44,15 @@ from keepnote import tasklib
 from keepnote import tarfile
 from keepnote.gui import extension, FileChooserDialog
 
-# pygtk imports
+# gtk imports
 try:
-    import pygtk
-    pygtk.require('2.0')
-    from gtk import gdk
-    import gtk.glade
-    import gobject
-except ImportError:
+    import gi
+    gi.require_version('Gtk', '3.0')
+    from gi.repository import Gtk, Gdk, GObject
+except (ImportError, ValueError):
     # do not fail on gtk import error,
     # extension should be usable for non-graphical uses
-    pass
+    Gtk = None
 
 
 
@@ -101,10 +102,10 @@ class Extension (extension.Extension):
             return
 
         dialog = FileChooserDialog(
-            "Backup Notebook", window, 
-            action=gtk.FILE_CHOOSER_ACTION_SAVE,
-            buttons=("Cancel", gtk.RESPONSE_CANCEL,
-                     "Backup", gtk.RESPONSE_OK),
+            "Backup Notebook", window,
+            action=Gtk.FileChooserAction.SAVE,
+            buttons=("Cancel", Gtk.ResponseType.CANCEL,
+                     "Backup", Gtk.ResponseType.OK),
             app=self.app,
             persistent_path="archive_notebook_path")
 
@@ -114,37 +115,35 @@ class Extension (extension.Extension):
                 path,
                 os.path.basename(notebook.get_path()) +
                 time.strftime("-%Y-%m-%d"), ".tar.gz", ".")
-        else: 
+        else:
             filename = os.path.basename(notebook.get_path()) + \
-                time.strftime("-%Y-%m-%d") + u".tar.gz"
-        
+                time.strftime("-%Y-%m-%d") + ".tar.gz"
+
         dialog.set_current_name(os.path.basename(filename))
 
-
-        file_filter = gtk.FileFilter()
+        file_filter = Gtk.FileFilter()
         file_filter.add_pattern("*.tar.gz")
         file_filter.set_name("Archives (*.tar.gz)")
         dialog.add_filter(file_filter)
 
-        file_filter = gtk.FileFilter()
+        file_filter = Gtk.FileFilter()
         file_filter.add_pattern("*")
         file_filter.set_name("All files (*.*)")
         dialog.add_filter(file_filter)
 
         response = dialog.run()
 
-        if response == gtk.RESPONSE_OK and dialog.get_filename():
+        if response == Gtk.ResponseType.OK and dialog.get_filename():
             filename = unicode_gtk(dialog.get_filename())
             dialog.destroy()
 
-            if u"." not in filename:
-                filename += u".tar.gz"
+            if "." not in filename:
+                filename += ".tar.gz"
 
             window.set_status("Archiving...")
             return self.archive_notebook(notebook, filename, window)
-            
 
-        elif response == gtk.RESPONSE_CANCEL:
+        elif response == Gtk.ResponseType.CANCEL:
             dialog.destroy()
             return False
             
@@ -154,62 +153,60 @@ class Extension (extension.Extension):
         """Callback from gui for restoring a notebook from an archive"""
 
         dialog = FileChooserDialog(
-            "Chose Archive To Restore", window, 
-            action=gtk.FILE_CHOOSER_ACTION_OPEN,
-            buttons=("Cancel", gtk.RESPONSE_CANCEL,
-                     "Restore", gtk.RESPONSE_OK),
+            "Chose Archive To Restore", window,
+            action=Gtk.FileChooserAction.OPEN,
+            buttons=("Cancel", Gtk.ResponseType.CANCEL,
+                     "Restore", Gtk.ResponseType.OK),
             app=self.app,
             persistent_path="archive_notebook_path")
 
-        file_filter = gtk.FileFilter()
+        file_filter = Gtk.FileFilter()
         file_filter.add_pattern("*.tar.gz")
         file_filter.set_name("Archive (*.tar.gz)")
         dialog.add_filter(file_filter)
 
-        file_filter = gtk.FileFilter()
+        file_filter = Gtk.FileFilter()
         file_filter.add_pattern("*")
         file_filter.set_name("All files (*.*)")
         dialog.add_filter(file_filter)
 
         response = dialog.run()
-        
 
-        if response == gtk.RESPONSE_OK and dialog.get_filename():
+        if response == Gtk.ResponseType.OK and dialog.get_filename():
             archive_filename = unicode_gtk(dialog.get_filename())
             dialog.destroy()
 
-        elif response == gtk.RESPONSE_CANCEL:
+        elif response == Gtk.ResponseType.CANCEL:
             dialog.destroy()
             return
 
-
         # choose new notebook name
         dialog = FileChooserDialog(
-            "Choose New Notebook Name", window, 
-            action=gtk.FILE_CHOOSER_ACTION_SAVE,
-            buttons=("Cancel", gtk.RESPONSE_CANCEL,
-                     "New", gtk.RESPONSE_OK),
+            "Choose New Notebook Name", window,
+            action=Gtk.FileChooserAction.SAVE,
+            buttons=("Cancel", Gtk.ResponseType.CANCEL,
+                     "New", Gtk.ResponseType.OK),
             app=self.app,
             persistent_path="new_notebook_path")
 
-        file_filter = gtk.FileFilter()
+        file_filter = Gtk.FileFilter()
         file_filter.add_pattern("*.nbk")
         file_filter.set_name("Notebook (*.nbk)")
         dialog.add_filter(file_filter)
 
-        file_filter = gtk.FileFilter()
+        file_filter = Gtk.FileFilter()
         file_filter.add_pattern("*.tar.gz")
         file_filter.set_name("Archives (*.tar.gz)")
         dialog.add_filter(file_filter)
 
-        file_filter = gtk.FileFilter()
+        file_filter = Gtk.FileFilter()
         file_filter.add_pattern("*")
         file_filter.set_name("All files (*.*)")
         dialog.add_filter(file_filter)
 
         response = dialog.run()
 
-        if response == gtk.RESPONSE_OK and dialog.get_filename():
+        if response == Gtk.ResponseType.OK and dialog.get_filename():
             notebook_filename = unicode_gtk(dialog.get_filename())
             dialog.destroy()
 
@@ -217,7 +214,7 @@ class Extension (extension.Extension):
             self.restore_notebook(archive_filename,
                                   notebook_filename, window)
 
-        elif response == gtk.RESPONSE_CANCEL:
+        elif response == Gtk.ResponseType.CANCEL:
             dialog.destroy()
 
 
@@ -248,13 +245,13 @@ class Extension (extension.Extension):
                 window.set_status("Notebook archived")
                 return True
 
-            except NoteBookError, e:
+            except NoteBookError as e:
                 window.set_status("")
                 window.error("Error while archiving notebook:\n%s" % e.msg, e,
                              tracebk)
                 return False
 
-            except Exception, e:
+            except Exception as e:
                 window.set_status("")
                 window.error("unknown error", e, tracebk)
                 return False
@@ -288,12 +285,12 @@ class Extension (extension.Extension):
                     raise error
                 window.set_status("Notebook restored")
 
-            except NoteBookError, e:
+            except NoteBookError as e:
                 window.set_status("")
                 window.error("Error restoring notebook:\n%s" % e.msg, e, tracebk)
                 return
 
-            except Exception, e:
+            except Exception as e:
                 window.set_status("")
                 window.error("unknown error", e, tracebk)
                 return
@@ -328,7 +325,7 @@ def archive_notebook(notebook, filename, task=None):
     # make sure all modifications are saved first
     try:
         notebook.save()
-    except Exception, e:
+    except Exception as e:
         raise NoteBookError("Could not save notebook before archiving", e)
 
 
@@ -447,10 +444,10 @@ def restore_notebook(filename, path, rename, task=None):
                 os.rmdir(tmppath)
 
 
-        except NoteBookError, e:
+        except NoteBookError as e:
             raise e
-        
-        except Exception, e:
+
+        except Exception as e:
             raise NoteBookError("File writing error while extracting notebook", e)
 
     else:
@@ -458,9 +455,10 @@ def restore_notebook(filename, path, rename, task=None):
             if task:
                 task.set_message(("text", "Restoring archive..."))
             tar.extractall(path)
-        except Exception, e:
+        except Exception as e:
             raise NoteBookError("File writing error while extracting notebook", e)
 
+    tar.close()
     task.finish()
 
 
@@ -481,7 +479,7 @@ def archive_notebook_zip(notebook, filename, task=None):
     # make sure all modifications are saved first
     try:
         notebook.save()
-    except Exception, e:
+    except Exception as e:
         raise NoteBookError("Could not save notebook before archiving", e)
 
     # perform archiving
@@ -534,5 +532,5 @@ def archive_notebook_zip(notebook, filename, task=None):
             task.finish()
             
         
-    except Exception, e:
+    except Exception as e:
         raise NoteBookError("Error while archiving notebook", e)

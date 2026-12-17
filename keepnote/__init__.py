@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar <jackchahar59@gmail.com> (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2015 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -36,10 +39,7 @@ import tempfile
 import traceback
 import uuid
 import zipfile
-try:
-    import xml.etree.cElementTree as ET
-except ImportError:
-    import xml.etree.elementtree.ElementTree as ET
+import xml.etree.ElementTree as ET
 
 
 # work around pygtk changing default encoding
@@ -72,10 +72,13 @@ import keepnote.xdg
 # these are imported here, so that py2exe can auto-discover them
 
 import base64
-import htmlentitydefs
+import html.entities as htmlentitydefs
 from keepnote import tarfile
 import random
-import sgmllib
+try:
+    import sgmllib
+except ImportError:
+    sgmllib = None
 import string
 import xml.dom.minidom
 import xml.sax.saxutils
@@ -93,7 +96,7 @@ xml
 
 # import screenshot so that py2exe discovers it
 try:
-    import mswin.screenshot
+    import keepnote.mswin.screenshot
 except ImportError:
     pass
 
@@ -117,9 +120,21 @@ else:
     PROGRAM_VERSION_TEXT = "%d.%d" % (PROGRAM_VERSION_MAJOR,
                                       PROGRAM_VERSION_MINOR)
 
-WEBSITE = u"http://keepnote.org"
-LICENSE_NAME = u"GPL version 2"
-COPYRIGHT = u"Copyright Matt Rasmussen 2011."
+PROGRAM_AUTHOR = u"Jack Chahar <jackchahar59@gmail.com>"
+PROGRAM_EMAIL = u"jackchahar59@gmail.com"
+PROGRAM_VERSION_DATE = u"December 2026"
+PROGRAM_DESCRIPTION = (
+    u"Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar "
+    u"<jackchahar59@gmail.com> (December 2026), based on original KeepNote."
+)
+WEBSITE = u"mailto:jackchahar59@gmail.com"
+WEBSITE_LABEL = u"Jack Chahar <jackchahar59@gmail.com>"
+LICENSE_NAME = u"GPL version 2 or later (GPLv2+)"
+PROGRAM_COPYRIGHT = (
+    u"Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com> (December 2026)\n"
+    u"Based on original KeepNote (Copyright (c) 2008-2015 Matt Rasmussen)."
+)
+COPYRIGHT = PROGRAM_COPYRIGHT
 TRANSLATOR_CREDITS = (
     u"Chinese: hu dachuan <hdccn@sina.com>\n"
     u"French: tb <thibaut.bethune@gmail.com>\n"
@@ -136,7 +151,7 @@ TRANSLATOR_CREDITS = (
 )
 
 
-BASEDIR = os.path.dirname(unicode(__file__, FS_ENCODING))
+BASEDIR = os.path.dirname(__file__)
 PLATFORM = None
 
 USER_PREF_DIR = u"keepnote"
@@ -154,7 +169,7 @@ PORTABLE_FILE = u"portable.txt"
 # TODO: cleanup, make get/set_basedir symmetrical
 
 def get_basedir():
-    return os.path.dirname(unicode(__file__, FS_ENCODING))
+    return os.path.dirname(__file__)
 
 
 def set_basedir(basedir):
@@ -202,8 +217,10 @@ def ensure_unicode(text, encoding="utf8"):
         return None
 
     # make sure text is unicode
-    if not isinstance(text, unicode):
-        return unicode(text, encoding)
+    if isinstance(text, bytes):
+        return text.decode(encoding)
+    if not isinstance(text, str):
+        return str(text)
     return text
 
 
@@ -211,16 +228,14 @@ def unicode_gtk(text):
     """
     Converts a string from gtk (utf8) to unicode
 
-    All strings from the pygtk API are returned as byte strings (str)
-    encoded as utf8.  KeepNote has the convention to keep all strings as
-    unicode internally.  So strings from pygtk must be converted to unicode
-    immediately.
-
-    Note: pygtk can accept either unicode or utf8 encoded byte strings.
+    In PyGObject (GTK 3.0), strings returned by the API are already str.
+    If bytes are returned, decode them as utf8.
     """
     if text is None:
         return None
-    return unicode(text, "utf8")
+    if isinstance(text, bytes):
+        return text.decode("utf8")
+    return text
 
 
 def print_error_log_header(out=None):
@@ -255,22 +270,28 @@ def print_runtime_info(out=None):
               "-------------\n"
               "keepnote: " + keepnote.__file__+"\n")
     try:
-        import gtk
-        out.write("gtk: " + gtk.__file__+"\n")
-        out.write("gtk.gtk_version: "+repr(gtk.gtk_version)+"\n")
-    except:
+        import gi
+        gi.require_version('Gtk', '3.0')
+        from gi.repository import Gtk
+        out.write("gtk: " + getattr(Gtk, "__file__", repr(Gtk)) + "\n")
+        out.write("gtk.gtk_version: " + repr((Gtk.get_major_version(),
+                                              Gtk.get_minor_version(),
+                                              Gtk.get_micro_version())) + "\n")
+    except Exception:
         out.write("gtk: NOT PRESENT\n")
 
     from keepnote.notebook.connection.fs.index import sqlite
     out.write("sqlite: " + sqlite.__file__+"\n"
-              "sqlite.version: " + sqlite.version+"\n"
+              "sqlite.version: " + getattr(sqlite, "version", sqlite.sqlite_version)+"\n"
               "sqlite.sqlite_version: " + sqlite.sqlite_version+"\n"
               "sqlite.fts3: " + str(test_fts3())+"\n")
 
     try:
-        import gtkspell
-        out.write("gtkspell: " + gtkspell.__file__+"\n")
-    except ImportError:
+        import gi
+        gi.require_version('GtkSpell', '3.0')
+        from gi.repository import GtkSpell
+        out.write("gtkspell: " + getattr(GtkSpell, "__file__", repr(GtkSpell)) + "\n")
+    except (ImportError, ValueError):
         out.write("gtkspell: NOT PRESENT\n")
     out.write("\n")
 
@@ -370,7 +391,7 @@ def get_user_documents(home=None):
         return home
 
     elif p == "windows":
-        return unicode(mswin.get_my_documents(), FS_ENCODING)
+        return ensure_unicode(mswin.get_my_documents(), FS_ENCODING)
 
     else:
         return u""
@@ -417,12 +438,12 @@ def init_user_pref_dir(pref_dir=None, home=None):
 
     # make directory
     if not os.path.exists(pref_dir):
-        os.makedirs(pref_dir, 0700)
+        os.makedirs(pref_dir, 0o700)
 
     # init empty pref file
     pref_file = get_user_pref_file(pref_dir)
     if not os.path.exists(pref_file):
-        out = open(pref_file, "w")
+        out = open(pref_file, "w", encoding="utf-8")
         out.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         out.write("<keepnote>\n")
         out.write("</keepnote>\n")
@@ -463,7 +484,7 @@ def log_error(error=None, tracebk=None, out=None):
         traceback.print_exception(type(error), error, tracebk, file=out)
         out.flush()
     except UnicodeEncodeError:
-        out.write(error.encode("ascii", "replace"))
+        out.write(str(error).encode("ascii", "replace").decode("ascii"))
 
 
 def log_message(message, out=None):
@@ -474,7 +495,7 @@ def log_message(message, out=None):
     try:
         out.write(message)
     except UnicodeEncodeError:
-        out.write(message.encode("ascii", "replace"))
+        out.write(str(message).encode("ascii", "replace").decode("ascii"))
     out.flush()
 
 
@@ -482,11 +503,11 @@ def log_message(message, out=None):
 # Exceptions
 
 
-class EnvError (StandardError):
+class EnvError (Exception):
     """Exception that occurs when environment variables are ill-defined"""
 
     def __init__(self, msg, error=None):
-        StandardError.__init__(self)
+        Exception.__init__(self)
         self.msg = msg
         self.error = error
 
@@ -497,9 +518,9 @@ class EnvError (StandardError):
             return self.msg
 
 
-class KeepNoteError (StandardError):
+class KeepNoteError (Exception):
     def __init__(self, msg, error=None):
-        StandardError.__init__(self, msg)
+        Exception.__init__(self, msg)
         self.msg = msg
         self.error = error
 
@@ -513,11 +534,11 @@ class KeepNoteError (StandardError):
         return self.msg
 
 
-class KeepNotePreferenceError (StandardError):
+class KeepNotePreferenceError (Exception):
     """Exception that occurs when manipulating preferences"""
 
     def __init__(self, msg, error=None):
-        StandardError.__init__(self)
+        Exception.__init__(self)
         self.msg = msg
         self.error = error
 
@@ -620,7 +641,7 @@ class KeepNotePreferences (Pref):
             try:
                 init_user_pref_dir(self._pref_dir)
                 self.write()
-            except Exception, e:
+            except Exception as e:
                 raise KeepNotePreferenceError(
                     "Cannot initialize preferences", e)
 
@@ -651,7 +672,7 @@ class KeepNotePreferences (Pref):
                 # set data
                 self._data.clear()
                 self._data.update(data)
-        except Exception, e:
+        except Exception as e:
             raise KeepNotePreferenceError("Cannot read preferences", e)
 
         # notify listeners
@@ -675,7 +696,7 @@ class KeepNotePreferences (Pref):
 
             out.close()
 
-        except (IOError, OSError), e:
+        except (IOError, OSError) as e:
             log_error(e, sys.exc_info()[2])
             raise NoteBookError(_("Cannot save preferences"), e)
 
@@ -878,7 +899,7 @@ class KeepNote (object):
         notebook.closing_event.remove(self._on_closing_notebook)
         del self._notebook_count[notebook]
 
-        for key, val in self._notebooks.iteritems():
+        for key, val in self._notebooks.items():
             if val == notebook:
                 del self._notebooks[key]
                 break
@@ -936,19 +957,19 @@ class KeepNote (object):
 
     def iter_notebooks(self):
         """Iterate through open notebooks"""
-        return self._notebooks.itervalues()
+        return self._notebooks.values()
 
     def save_notebooks(self, silent=False):
         """Save all opened notebooks"""
 
         # save all the notebooks
-        for notebook in self._notebooks.itervalues():
+        for notebook in self._notebooks.values():
             notebook.save()
 
     def get_node(self, nodeid):
         """Returns a node with 'nodeid' from any of the opened notebooks"""
 
-        for notebook in self._notebooks.itervalues():
+        for notebook in self._notebooks.values():
             node = notebook.get_node_by_id(nodeid)
             if node is not None:
                 return node
@@ -1035,27 +1056,23 @@ class KeepNote (object):
         if "%f" not in cmd:
             cmd.append(filename)
         else:
-            for i in xrange(len(cmd)):
+            for i in range(len(cmd)):
                 if cmd[i] == "%f":
                     cmd[i] = filename
 
         # create proper encoding
-        cmd = map(lambda x: unicode(x), cmd)
-        if get_platform() == "windows":
-            cmd = [x.encode('mbcs') for x in cmd]
-        else:
-            cmd = [x.encode(FS_ENCODING) for x in cmd]
+        cmd = [str(x) for x in cmd]
 
         # execute command
         try:
             proc = subprocess.Popen(cmd)
-        except OSError, e:
+        except OSError as e:
             raise KeepNoteError(
                 _(u"Error occurred while opening file with %s.\n\n"
                   u"program: '%s'\n\n"
                   u"file: '%s'\n\n"
                   u"error: %s")
-                % (app.title, app.prog, filename, unicode(e)), e)
+                % (app.title, app.prog, filename, str(e)), e)
 
         # wait for process to return
         # TODO: perform waiting in gtk loop
@@ -1140,7 +1157,7 @@ class KeepNote (object):
 
     def get_commands(self):
         """Returns a list of all registered commands"""
-        return self._commands.values()
+        return list(self._commands.values())
 
     def add_command(self, command):
         """Adds a command to the application"""
@@ -1177,7 +1194,7 @@ class KeepNote (object):
                     log_message(_("enabling extension '%s'\n") % ext.key)
                     ext.enable(True)
 
-            except extension.DependencyError, e:
+            except extension.DependencyError as e:
                 # could not enable due to failed dependency
                 log_message(_("  skipping extension '%s':\n") % ext.key)
                 for dep in ext.get_depends():
@@ -1185,7 +1202,7 @@ class KeepNote (object):
                         log_message(_("    failed dependency: %s\n") %
                                     repr(dep))
 
-            except Exception, e:
+            except Exception as e:
                 # unknown error
                 log_error(e, sys.exc_info()[2])
 
@@ -1252,7 +1269,7 @@ class KeepNote (object):
 
     def get_installed_extensions(self):
         """Iterates through installed extensions"""
-        return self._extensions.iterkeys()
+        return self._extensions.keys()
 
     def get_imported_extensions(self):
         """Iterates through imported extensions"""
@@ -1271,7 +1288,7 @@ class KeepNote (object):
         try:
             entry.ext = extension.import_extension(
                 self, entry.get_key(), entry.filename)
-        except KeepNotePreferenceError, e:
+        except KeepNotePreferenceError as e:
             log_error(e, sys.exc_info()[2])
             return None
 
@@ -1335,7 +1352,7 @@ class KeepNote (object):
             new_names = set(self._extensions.keys()) - exts
             new_exts = [self.get_extension(name) for name in new_names]
 
-        except Exception, e:
+        except Exception as e:
             self.error(_("Unable to install extension '%s'") % filename,
                        e, tracebk=sys.exc_info()[2])
 

@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -87,7 +90,7 @@ import re
 from os.path import join
 
 # xml imports
-import xml.etree.cElementTree as ET
+import xml.etree.ElementTree as ET
 
 
 # keepnote imports
@@ -150,9 +153,9 @@ def get_orphandir(nodepath, nodeid=None):
 #=============================================================================
 # functions for ensuring valid filenames in notebooks
 
-REGEX_SLASHES = re.compile(ur"[/\\]")
-REGEX_BAD_CHARS = re.compile(ur"[\*\?'&<>|`:;]")
-REGEX_LEADING_UNDERSCORE = re.compile(ur"^__+")
+REGEX_SLASHES = re.compile(r"[/\\]")
+REGEX_BAD_CHARS = re.compile(r"[\*\?'&<>|`:;]")
+REGEX_LEADING_UNDERSCORE = re.compile(r"^__+")
 
 
 def get_valid_filename(filename, default=u"folder",
@@ -328,7 +331,7 @@ def read_attr(filename, set_extra=True):
     """
     try:
         tree = ET.ElementTree(file=filename)
-    except Exception, e:
+    except Exception as e:
         raise ConnectionError(
             _(u"Error reading meta data file '%s'" % filename), e)
 
@@ -366,7 +369,7 @@ def write_attr(filename, nodeid, attr):
     filename -- a filename or stream
     attr     -- attribute dict
     """
-    if isinstance(filename, basestring):
+    if isinstance(filename, str):
         out = safefile.open(filename, "w", codec="utf-8")
 
     # Ensure nodeid is consistent if given.
@@ -383,7 +386,7 @@ def write_attr(filename, nodeid, attr):
     plist.dump(attr, out, indent=2, depth=0)
     out.write(u'</node>\n')
 
-    if isinstance(filename, basestring):
+    if isinstance(filename, str):
         out.close()
 
 
@@ -643,7 +646,7 @@ class BaseNoteBookConnectionFS (NoteBookConnection):
                              (filename, new_filename))
         try:
             os.rename(filename, new_filename)
-        except OSError, e:
+        except OSError as e:
             raise ConnectionError(u"unable to store lost file '%s'"
                                   % filename, e)
 
@@ -720,7 +723,7 @@ class BaseNoteBookConnectionFS (NoteBookConnection):
             os.makedirs(path)
             self._write_attr(attr_file, nodeid, attr)
 
-        except OSError, e:
+        except OSError as e:
             raise ConnectionError(_("Cannot create node"), e)
 
         # Finish initializing root.
@@ -840,7 +843,7 @@ class BaseNoteBookConnectionFS (NoteBookConnection):
 
         try:
             os.rename(path, new_path)
-        except Exception, e:
+        except Exception as e:
             raise ConnectionError(
                 _(u"Cannot rename '%s' to '%s'" % (path, new_path)), e)
 
@@ -867,7 +870,7 @@ class BaseNoteBookConnectionFS (NoteBookConnection):
 
         try:
             shutil.rmtree(path)
-        except Exception, e:
+        except Exception as e:
             raise ConnectionError(
                 _(u"Do not have permission to delete"), e)
 
@@ -899,7 +902,7 @@ class BaseNoteBookConnectionFS (NoteBookConnection):
 
         try:
             files = os.listdir(path)
-        except Exception, e:
+        except Exception as e:
             raise ConnectionError(
                 _(u"Do not have permission to read folder contents: %s")
                 % path, e)
@@ -909,7 +912,7 @@ class BaseNoteBookConnectionFS (NoteBookConnection):
             if os.path.exists(get_node_meta_file(path2)):
                 try:
                     yield self._read_node(nodeid, path2, _full=_full)
-                except ConnectionError, e:
+                except ConnectionError as e:
                     keepnote.log_error(u"error reading %s" % path2)
                     continue
                     # TODO: raise warning, not all children read
@@ -1027,7 +1030,7 @@ class BaseNoteBookConnectionFS (NoteBookConnection):
 
         try:
             write_attr(filename, nodeid, self._attr_mask)
-        except Exception, e:
+        except Exception as e:
             raise
             raise ConnectionError(
                 _("Cannot write meta data" + " " + filename + ":" + str(e)), e)
@@ -1145,9 +1148,9 @@ class BaseNoteBookConnectionFS (NoteBookConnection):
 
     def index_attr(self, key, datatype, index_value=False):
 
-        if isinstance(datatype, basestring):
+        if isinstance(datatype, str):
             index_type = datatype
-        elif issubclass(datatype, basestring):
+        elif issubclass(datatype, str):
             index_type = "TEXT"
         elif issubclass(datatype, int):
             index_type = "INTEGER"

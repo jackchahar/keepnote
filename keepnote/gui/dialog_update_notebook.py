@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -29,9 +32,9 @@ import sys
 import shutil
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk.glade
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
 
 # keepnote imports
 import keepnote
@@ -57,17 +60,18 @@ class UpdateNoteBookDialog (object):
         self.app = app
 
     def show(self, notebook_filename, version=None, task=None):
-        self.xml = gtk.glade.XML(get_resource("rc", "keepnote.glade"),
-                                 "update_notebook_dialog",
-                                 keepnote.GETTEXT_DOMAIN)
-        self.dialog = self.xml.get_widget("update_notebook_dialog")
-        self.xml.signal_autoconnect(self)
+        self.xml = Gtk.Builder()
+        self.xml.set_translation_domain(keepnote.GETTEXT_DOMAIN)
+        self.xml.add_objects_from_file(
+            get_resource("rc", "keepnote.glade"), ["update_notebook_dialog"])
+        self.dialog = self.xml.get_object("update_notebook_dialog")
+        self.xml.connect_signals(self)
         self.dialog.connect("close", lambda w:
-                            self.dialog.response(gtk.RESPONSE_CANCEL))
+                            self.dialog.response(Gtk.ResponseType.CANCEL))
         self.dialog.set_transient_for(self.main_window)
 
-        self.text = self.xml.get_widget("update_message_label")
-        self.saved = self.xml.get_widget("save_backup_check")
+        self.text = self.xml.get_object("update_message_label")
+        self.saved = self.xml.get_object("save_backup_check")
 
         if version is None:
             version = notebooklib.get_notebook_version(notebook_filename)
@@ -79,7 +83,7 @@ class UpdateNoteBookDialog (object):
         ret = False
         response = self.dialog.run()
 
-        if response == gtk.RESPONSE_OK:
+        if response == Gtk.ResponseType.OK:
 
             # do backup
             if self.saved.get_active():
@@ -122,9 +126,9 @@ class UpdateNoteBookDialog (object):
         dialog = FileChooserDialog(
             _("Choose Backup Notebook Name"),
             self.main_window,
-            action=gtk.FILE_CHOOSER_ACTION_SAVE,  # CREATE_FOLDER,
-            buttons=(_("Cancel"), gtk.RESPONSE_CANCEL,
-                     _("Backup"), gtk.RESPONSE_OK),
+            action=Gtk.FileChooserAction.SAVE,  # CREATE_FOLDER,
+            buttons=(_("Cancel"), Gtk.ResponseType.CANCEL,
+                     _("Backup"), Gtk.ResponseType.OK),
             app=self.app,
             persistent_path="new_notebook_path")
 
@@ -133,16 +137,16 @@ class UpdateNoteBookDialog (object):
         new_filename = dialog.get_filename()
         dialog.destroy()
 
-        if response == gtk.RESPONSE_OK and new_filename:
+        if response == Gtk.ResponseType.OK and new_filename:
             new_filename = unicode_gtk(new_filename)
 
             def func(task):
                 try:
                     shutil.copytree(notebook_filename, new_filename)
-                except Exception, e:
-                    print >>sys.stderr, e
-                    print >>sys.stderr, "'%s' '%s'" % (notebook_filename,
-                                                       new_filename)
+                except Exception as e:
+                    print(e, file=sys.stderr)
+                    print("'%s' '%s'" % (notebook_filename, new_filename),
+                          file=sys.stderr)
                     raise
             task = tasklib.Task(func)
             dialog2 = dialog_wait.WaitDialog(self.dialog)

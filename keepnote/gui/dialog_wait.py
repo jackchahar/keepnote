@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -28,10 +31,9 @@
 import time
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk.glade
-import gobject
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, GLib
 
 # keepnote imports
 import keepnote
@@ -46,21 +48,23 @@ class WaitDialog (object):
         self._task = None
 
     def show(self, title, message, task, cancel=True):
-        self.xml = gtk.glade.XML(get_resource("rc", "keepnote.glade"),
-                                 "wait_dialog", keepnote.GETTEXT_DOMAIN)
-        self.dialog = self.xml.get_widget("wait_dialog")
-        self.xml.signal_autoconnect(self)
+        self.xml = Gtk.Builder()
+        self.xml.set_translation_domain(keepnote.GETTEXT_DOMAIN)
+        self.xml.add_objects_from_file(
+            get_resource("rc", "keepnote.glade"), ["wait_dialog"])
+        self.dialog = self.xml.get_object("wait_dialog")
+        self.xml.connect_signals(self)
         self.dialog.connect("close", self._on_close)
         self.dialog.set_transient_for(self.parent_window)
-        self.text = self.xml.get_widget("wait_text_label")
-        self.progressbar = self.xml.get_widget("wait_progressbar")
+        self.text = self.xml.get_object("wait_text_label")
+        self.progressbar = self.xml.get_object("wait_progressbar")
 
         self.dialog.set_title(title)
         self.text.set_text(message)
         self._task = task
         self._task.change_event.add(self._on_task_update)
 
-        cancel_button = self.xml.get_widget("cancel_button")
+        cancel_button = self.xml.get_object("cancel_button")
         cancel_button.set_sensitive(cancel)
 
         self.dialog.show()
@@ -98,10 +102,10 @@ class WaitDialog (object):
                 self.progressbar.set_fraction(percent)
 
             # filter for messages we process
-            messages = filter(lambda x: isinstance(x, tuple) and len(x) == 2,
-                              self._task.get_messages())
-            texts = filter(lambda (a, b): a == "text", messages)
-            details = filter(lambda (a, b): a == "detail", messages)
+            messages = [x for x in self._task.get_messages()
+                        if isinstance(x, tuple) and len(x) == 2]
+            texts = [x for x in messages if x[0] == "text"]
+            details = [x for x in messages if x[0] == "detail"]
 
             # update text
             if len(texts) > 0:
@@ -112,7 +116,7 @@ class WaitDialog (object):
             # repeat this timeout function
             return True
 
-        gobject.timeout_add(update_rate, gui_update)
+        GLib.timeout_add(update_rate, gui_update)
 
     def _on_task_update(self):
         pass

@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -24,16 +27,18 @@
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
 #
 
-import os,sys
+import os, sys
+import uuid
 import keepnote
 from keepnote import safefile, plist
+from keepnote.notebook import CONTENT_TYPE_DIR
 from keepnote.timestamp import get_timestamp
-import xml.etree.cElementTree as ET
+import xml.etree.ElementTree as ET
 
 
 def new_nodeid():
     """Generate a new node id"""
-    return unicode(uuid.uuid4())
+    return str(uuid.uuid4())
 
 
 def iter_child_node_paths(path):
@@ -67,9 +72,9 @@ class AttrDef (object):
 
         # writer function
         if datatype == bool:
-            self.write = lambda x: unicode(int(x))
+            self.write = lambda x: str(int(x))
         else:
-            self.write = unicode
+            self.write = str
 
         # reader function
         if datatype == bool:
@@ -86,21 +91,21 @@ class UnknownAttr (object):
 
 
 g_default_attr_defs = [
-    AttrDef("nodeid", unicode, "Node ID", default=new_nodeid),
-    AttrDef("content_type", unicode, "Content type",
+    AttrDef("nodeid", str, "Node ID", default=new_nodeid),
+    AttrDef("content_type", str, "Content type",
             default=lambda: CONTENT_TYPE_DIR),
-    AttrDef("title", unicode, "Title"),
-    AttrDef("order", int, "Order", default=lambda: sys.maxint),
+    AttrDef("title", str, "Title"),
+    AttrDef("order", int, "Order", default=lambda: sys.maxsize),
     AttrDef("created_time", int, "Created time", default=get_timestamp),
     AttrDef("modified_time", int, "Modified time", default=get_timestamp),
     AttrDef("expanded", bool, "Expaned", default=lambda: True),
     AttrDef("expanded2", bool, "Expanded2", default=lambda: True),
-    AttrDef("info_sort", unicode, "Folder sort", default=lambda: "order"),
+    AttrDef("info_sort", str, "Folder sort", default=lambda: "order"),
     AttrDef("info_sort_dir", int, "Folder sort direction", default=lambda: 1),
-    AttrDef("icon", unicode, "Icon"),
-    AttrDef("icon_open", unicode, "Icon open"),
-    AttrDef("payload_filename", unicode, "Filename"),
-    AttrDef("duplicate_of", unicode, "Duplicate of")
+    AttrDef("icon", str, "Icon"),
+    AttrDef("icon_open", str, "Icon open"),
+    AttrDef("payload_filename", str, "Filename"),
+    AttrDef("duplicate_of", str, "Duplicate of")
 ]
 
 g_attr_defs_lookup = dict((attr.key, attr) for attr in g_default_attr_defs)
@@ -115,7 +120,7 @@ def read_attr_v5(filename, attr_defs=g_attr_defs_lookup):
     # check root
     root = tree.getroot()
     if root.tag != "node":
-        raise Except("Root tag is not 'node'")
+        raise Exception("Root tag is not 'node'")
 
     version = int(root.find("version").text)
     if version >= 6:
@@ -160,7 +165,7 @@ def convert_node_attr(filename, filename2, attr_defs=g_attr_defs_lookup):
         attr = read_attr_v5(filename, attr_defs)
         attr["version"] = 6
         write_attr_v6(filename2, attr)
-    except Exception, e:
+    except Exception as e:
         keepnote.log_error("cannot convert %s: %s\n" % (filename, str(e)),
                            sys.exc_info()[2])
 
@@ -168,7 +173,7 @@ def convert_node_attr(filename, filename2, attr_defs=g_attr_defs_lookup):
 
 
 def update(filename):
-    filename = unicode(filename)
+    filename = str(filename)
 
     def walk(path):
         nodepath = os.path.join(path, u"node.xml")

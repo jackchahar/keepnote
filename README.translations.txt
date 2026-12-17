@@ -3,7 +3,7 @@ Translations for KeepNote
 
 KeepNote now supports translations through the gettext system.  If you would
 like to create a translation for KeepNote, please let me know,
-rasmus[at]mit[dot]edu.  Below are the basic steps for beginning or modifying
+jackchahar59@gmail.com.  Below are the basic steps for beginning or modifying
 a translation for KeepNote.
 
 1. File layout
@@ -72,6 +72,6 @@ For example, to run KeepNote with German translations use:
 -------------------------------------------------------------------------
 
 If you would like your translation to be a part of the official KeepNote
-distribution please send your *.po file to rasmus[at]mit[edu].  If you wish
+distribution please send your *.po file to jackchahar59@gmail.com.  If you wish
 I can add your name to the translation credits.
 

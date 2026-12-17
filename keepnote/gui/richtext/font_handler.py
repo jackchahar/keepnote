@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,10 +28,9 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
-import gobject
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, GObject
 
 from .undo_handler import InsertAction
 
@@ -49,17 +51,17 @@ class RichTextBaseFont (object):
         pass
 
 
-class FontHandler (gobject.GObject):
+class FontHandler (GObject.GObject):
     """Basic RichTextBuffer with the following features
 
         - manages "current font" behavior
     """
     def __init__(self, textbuffer):
-        gobject.GObject.__init__(self)
+        GObject.GObject.__init__(self)
 
         self._buf = textbuffer
         self._current_tags = []
-        self._default_attr = gtk.TextAttributes()
+        self._default_attr = Gtk.TextAttributes()
         self._font_class = RichTextBaseFont
 
         self._insert_mark = self._buf.get_insert()
@@ -250,9 +252,16 @@ class FontHandler (gobject.GObject):
         current_tags = set(self._current_tags)
 
         # get the text attributes and font at the iter
-        attr = gtk.TextAttributes()
-        self._default_attr.copy_values(attr)
-        it.get_attributes(attr)
+        attr = self._default_attr.copy()
+        try:
+            it.get_attributes(attr)
+        except TypeError:
+            res = it.get_attributes()
+            if isinstance(res, tuple):
+                if res[0] and res[1] is not None:
+                    attr = res[1]
+            elif res is not None and not isinstance(res, bool):
+                attr = res
         tags = it.get_tags()
 
         # create font object and return
@@ -263,6 +272,6 @@ class FontHandler (gobject.GObject):
         return font
 
 
-gobject.type_register(FontHandler)
-gobject.signal_new("font-change", FontHandler, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
+GObject.type_register(FontHandler)
+GObject.signal_new("font-change", FontHandler, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))

@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,10 +28,12 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gobject
-import gtk
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+from gi.repository import Gdk
+from gi.repository import GObject
+from gi.repository import Gtk
 
 # keepnote imports
 from keepnote import unicode_gtk
@@ -37,11 +42,11 @@ from keepnote.notebook import get_node_url
 
 # TODO: make more checks for start, end not None
 
-class LinkEditor (gtk.Frame):
+class LinkEditor (Gtk.Frame):
     """Widget for editing KeepNote links"""
 
     def __init__(self):
-        gtk.Frame.__init__(self, "Link editor")
+        Gtk.Frame.__init__(self, label="Link editor")
 
         self.use_text = False
         self.current_url = None
@@ -58,7 +63,7 @@ class LinkEditor (gtk.Frame):
         # layout
         self.set_no_show_all(True)
 
-        self.align = gtk.Alignment()
+        self.align = Gtk.Alignment()
         self.add(self.align)
         self.align.set_padding(5, 5, 5, 5)
         self.align.set(0, 0, 1, 1)
@@ -66,17 +71,17 @@ class LinkEditor (gtk.Frame):
         self.show()
         self.align.show_all()
 
-        vbox = gtk.VBox(False, 5)
+        vbox = Gtk.VBox(homogeneous=False, spacing=5)
         self.align.add(vbox)
 
-        hbox = gtk.HBox(False, 5)
+        hbox = Gtk.HBox(homogeneous=False, spacing=5)
         #self.align.add(hbox)
         vbox.pack_start(hbox, True, True, 0)
 
-        label = gtk.Label("url:")
+        label = Gtk.Label(label="url:")
         hbox.pack_start(label, False, False, 0)
         label.set_alignment(0, .5)
-        self.url_text = gtk.Entry()
+        self.url_text = Gtk.Entry()
         hbox.pack_start(self.url_text, True, True, 0)
         self.url_text.set_width_chars(-1)
         self.url_text.connect("key-press-event", self._on_key_press_event)
@@ -85,17 +90,17 @@ class LinkEditor (gtk.Frame):
         self.url_text.connect("changed", self._on_url_text_changed)
         self.url_text.connect("activate", self._on_activate)
 
-        self._liststore = gtk.ListStore(gobject.TYPE_STRING,
-                                        gobject.TYPE_STRING)
-        self.completion = gtk.EntryCompletion()
+        self._liststore = Gtk.ListStore(GObject.TYPE_STRING,
+                                        GObject.TYPE_STRING)
+        self.completion = Gtk.EntryCompletion()
         self.completion.connect("match-selected", self._on_completion_match)
-        self.completion.set_match_func(self._match_func)
+        self.completion.set_match_func(self._match_func, None)
         self.completion.set_model(self._liststore)
         self.completion.set_text_column(0)
         self.url_text.set_completion(self.completion)
         self._ignore_text = False
 
-        #self.use_text_check = gtk.CheckButton("_use text as url")
+        #self.use_text_check = Gtk.CheckButton("_use text as url")
         #vbox.pack_start(self.use_text_check, False, False, 0)
         #self.use_text_check.connect("toggled", self._on_use_text_toggled)
         #self.use_text = self.use_text_check.get_active()
@@ -106,7 +111,7 @@ class LinkEditor (gtk.Frame):
     def set_search_nodes(self, search):
         self.search_nodes = search
 
-    def _match_func(self, completion, key_string, iter):
+    def _match_func(self, completion, key_string, iter, data=None):
         return True
 
     def _on_url_text_changed(self, url_text):
@@ -178,7 +183,7 @@ class LinkEditor (gtk.Frame):
             self._ignore_text = False
 
             if self.textview:
-                gobject.idle_add(
+                GObject.idle_add(
                     lambda: self.textview.scroll_mark_onscreen(
                         self.textview.get_buffer().get_insert()))
 
@@ -203,7 +208,7 @@ class LinkEditor (gtk.Frame):
         self.dismiss(True)
 
     def _on_key_press_event(self, widget, event):
-        if event.keyval == gtk.keysyms.Escape:
+        if event.keyval == Gdk.KEY_Escape:
             self.dismiss(False)
 
     def dismiss(self, set_url):

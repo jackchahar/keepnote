@@ -31,9 +31,9 @@ import os
 import tempfile
 import random
 import logging
-from cPickle import dumps, loads, HIGHEST_PROTOCOL as PICKLE_PROTOCOL
-from UserDict import DictMixin
-from Queue import Queue
+from pickle import dumps, loads, HIGHEST_PROTOCOL as PICKLE_PROTOCOL
+from collections.abc import MutableMapping
+from queue import Queue
 from threading import Thread
 
 
@@ -53,10 +53,10 @@ def encode(obj):
 
 def decode(obj):
     """Deserialize objects retrieved from SQLite."""
-    return loads(str(obj))
+    return loads(bytes(obj))
 
 
-class SqliteDict(object, DictMixin):
+class SqliteDict(MutableMapping):
     def __init__(self, filename=None, tablename='unnamed', flag='c',
                  autocommit=False, journal_mode="DELETE"):
         """
@@ -161,7 +161,7 @@ class SqliteDict(object, DictMixin):
 
     def update(self, items=(), **kwds):
         try:
-            items = [(k, encode(v)) for k, v in items.iteritems()]
+            items = [(k, encode(v)) for k, v in items.items()]
         except AttributeError:
             pass
 
@@ -212,7 +212,7 @@ class SqliteDict(object, DictMixin):
         logger.info("deleting %s" % self.filename)
         try:
             os.remove(self.filename)
-        except IOError, e:
+        except IOError as e:
             logger.warning("failed to delete %s: %s" % (self.filename, e))
 
     def __del__(self):
@@ -245,7 +245,7 @@ class SqliteMultithread(Thread):
         self.autocommit = autocommit
         self.journal_mode = journal_mode
         self.reqs = Queue() # use request queue of unlimited size
-        self.setDaemon(True) # python2.5-compatible
+        self.daemon = True
         self.start()
 
     def run(self):
@@ -304,7 +304,7 @@ class SqliteMultithread(Thread):
     def select_one(self, req, arg=None):
         """Return only the first row of the SELECT, or None if there are no matching rows."""
         try:
-            return iter(self.select(req, arg)).next()
+            return next(iter(self.select(req, arg)))
         except StopIteration:
             return None
 
@@ -367,4 +367,4 @@ if __name__ in '__main___':
         d.clear()
         assert not d
         d.close()
-    print 'all tests passed :-)'
+    print('all tests passed :-)')

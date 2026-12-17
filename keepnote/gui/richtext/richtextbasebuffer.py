@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,10 +28,9 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
-import gobject
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, GObject
 
 # import textbuffer tools
 from .textbuffer_tools import \
@@ -52,11 +54,11 @@ def add_child_to_buffer(textbuffer, it, anchor):
 
 #=============================================================================
 
-class RichTextAnchor (gtk.TextChildAnchor):
+class RichTextAnchor (Gtk.TextChildAnchor):
     """Base class of all anchor objects in a RichTextView"""
 
     def __init__(self):
-        gtk.TextChildAnchor.__init__(self)
+        Gtk.TextChildAnchor.__init__(self)
         self._widgets = {}
         self._buffer = None
 
@@ -70,7 +72,7 @@ class RichTextAnchor (gtk.TextChildAnchor):
         return self._widgets
 
     def show(self):
-        for widget in self._widgets.itervalues():
+        for widget in self._widgets.values():
             if widget:
                 widget.show()
 
@@ -86,35 +88,38 @@ class RichTextAnchor (gtk.TextChildAnchor):
         return anchor
 
     def highlight(self):
-        for widget in self._widgets.itervalues():
+        for widget in self._widgets.values():
             if widget:
                 widget.highlight()
 
     def unhighlight(self):
-        for widget in self._widgets.itervalues():
+        for widget in self._widgets.values():
             if widget:
                 widget.unhighlight()
 
 
-gobject.type_register(RichTextAnchor)
-gobject.signal_new("selected", RichTextAnchor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, ())
-gobject.signal_new("activated", RichTextAnchor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, ())
-gobject.signal_new("popup-menu", RichTextAnchor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (int, object))
-gobject.signal_new("init", RichTextAnchor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, ())
+GObject.type_register(RichTextAnchor)
+GObject.signal_new("selected", RichTextAnchor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, ())
+GObject.signal_new("activated", RichTextAnchor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, ())
+GObject.signal_new("popup-menu", RichTextAnchor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (int, object))
+GObject.signal_new("init", RichTextAnchor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, ())
 
 
-class RichTextBaseBuffer (gtk.TextBuffer):
+class RichTextBaseBuffer (Gtk.TextBuffer):
     """Basic RichTextBuffer with the following features
 
         - maintains undo/redo stacks
     """
 
-    def __init__(self, tag_table=RichTextBaseTagTable()):
-        gtk.TextBuffer.__init__(self, tag_table)
+    def __init__(self, tag_table=None):
+        if tag_table is None:
+            tag_table = RichTextBaseTagTable()
+        Gtk.TextBuffer.__init__(self, tag_table=tag_table)
+        self.tag_table = tag_table
         tag_table.add_textbuffer(self)
 
         # undo handler
@@ -262,7 +267,7 @@ class RichTextBaseBuffer (gtk.TextBuffer):
     def remove_tag(self, tag, start, end):
         #assert self.get_tag_table().lookup(
         #tag.get_property("name")) is not None, tag.get_property("name")
-        gtk.TextBuffer.remove_tag(self, tag, start, end)
+        Gtk.TextBuffer.remove_tag(self, tag, start, end)
 
     #===========================================================
     # callbacks
@@ -287,18 +292,15 @@ class RichTextBaseBuffer (gtk.TextBuffer):
     def _on_insert_text(self, textbuffer, it, text, length):
         """Callback for text insert"""
 
-        # NOTE: GTK does not give us a proper UTF string, so fix it
-        text = unicode(text, "utf_8")
-
         # check to see if insert is allowed
         if textbuffer.is_interactive() and \
            not self.is_insert_allowed(it, text):
-            textbuffer.stop_emission("insert_text")
+            textbuffer.stop_emission_by_name("insert-text")
 
     def _on_insert_child_anchor(self, textbuffer, it, anchor):
         """Callback for inserting a child anchor"""
         if not self.is_insert_allowed(it, ""):
-            self.stop_emission("insert_child_anchor")
+            self.stop_emission_by_name("insert-child-anchor")
 
     def _on_apply_tag(self, textbuffer, tag, start, end):
         """Callback for tag apply"""
@@ -383,7 +385,7 @@ class RichTextBaseBuffer (gtk.TextBuffer):
         self.undo_stack.end_action()
 
 
-gobject.type_register(RichTextBaseBuffer)
-gobject.signal_new("ending-user-action", RichTextBaseBuffer,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, ())
+GObject.type_register(RichTextBaseBuffer)
+GObject.signal_new("ending-user-action", RichTextBaseBuffer,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, ())

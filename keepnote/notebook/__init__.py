@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -29,10 +32,10 @@ import mimetypes
 import os
 import sys
 import re
-import urlparse
-import urllib2
+import urllib.parse as urlparse
+import urllib.request as urllib2
 import uuid
-import xml.etree.cElementTree as ET
+import xml.etree.ElementTree as ET
 
 # keepnote imports
 from keepnote.listening import Listeners
@@ -113,7 +116,7 @@ def get_unique_filename(path, filename, ext=u"", sep=u" ", number=2,
     # try numbered suffixes
     i = number
     while True:
-        newname = os.path.join(path, filename + sep + unicode(i) + ext)
+        newname = os.path.join(path, filename + sep + str(i) + ext)
         if not os.path.exists(newname):
             return (newname, i) if return_number else newname
         i += 1
@@ -133,7 +136,7 @@ def get_unique_filename_list(filenames, filename, ext=u"", sep=u" ", number=2,
     # try numbered suffixes
     i = number
     while True:
-        newname = filename + sep + unicode(i) + ext
+        newname = filename + sep + str(i) + ext
         if newname not in filenames:
             return (newname, i) if return_number else newname
         i += 1
@@ -240,9 +243,9 @@ def get_notebook_version(filename):
 
     try:
         tree = ET.ElementTree(file=filename)
-    except IOError, e:
+    except IOError as e:
         raise NoteBookError(_("Cannot read notebook preferences"), e)
-    except Exception, e:
+    except Exception as e:
         raise NoteBookError(_("Notebook preference data is corrupt"), e)
 
     return get_notebook_version_etree(tree)
@@ -268,7 +271,7 @@ def get_notebook_version_etree(tree):
 
 def new_nodeid():
     """Generate a new node id"""
-    return unicode(uuid.uuid4())
+    return str(uuid.uuid4())
 
 
 def get_node_url(nodeid, host=u""):
@@ -343,7 +346,7 @@ def attach_file(filename, node, index=None):
         child.save(True)
         return child
 
-    except Exception, e:
+    except Exception as e:
         # remove child
         keepnote.log_error(e)
         if child:
@@ -354,11 +357,11 @@ def attach_file(filename, node, index=None):
 #=============================================================================
 # errors
 
-class NoteBookError (StandardError):
+class NoteBookError (Exception):
     """Exception that occurs when manipulating NoteBook's"""
 
     def __init__(self, msg, error=None):
-        StandardError.__init__(self)
+        Exception.__init__(self)
         self.msg = msg
         self.error = error
 
@@ -446,7 +449,7 @@ class AttrDefs (object):
 
     def format(self):
         return [attr_def.format()
-                for attr_def in self._attr_defs.itervalues()]
+                for attr_def in self._attr_defs.values()]
 
 
 def format_attr_def(attr_def):
@@ -472,7 +475,7 @@ g_default_attr_defs = [
     AttrDef(
         "content_type", "string", "Content type", default=CONTENT_TYPE_DIR),
     AttrDef("title", "string", "Title"),
-    AttrDef("order", "integer", "Order", default=sys.maxint),
+    AttrDef("order", "integer", "Order", default=sys.maxsize),
     AttrDef("created_time", "timestamp", "Created time"),
     AttrDef("modified_time", "timestamp", "Modified time"),
     AttrDef("expanded", "bool", "Expaned", default=True),
@@ -526,7 +529,7 @@ class AttrTables (object):
 
     def format(self):
         return [attr_table.format()
-                for attr_table in self._attr_tables.itervalues()]
+                for attr_table in self._attr_tables.values()]
 
 
 g_default_attr_tables = [
@@ -604,7 +607,7 @@ class NoteBookNode (object):
 
     def clear_attr(self, title="", content_type=CONTENT_TYPE_DIR):
         """Clear attributes (set them to defaults)"""
-        for key in self._attr.keys():
+        for key in list(self._attr.keys()):
             if key not in BUILTIN_ATTR:
                 del self._attr[key]
 
@@ -637,7 +640,7 @@ class NoteBookNode (object):
 
     def iter_attr(self):
         """Iterate through attributes of the node"""
-        return self._attr.iteritems()
+        return self._attr.items()
 
     def _init_attr(self):
         """Initialize attributes from a dict"""
@@ -688,12 +691,12 @@ class NoteBookNode (object):
                 infile = urllib2.urlopen(filename)
                 while True:
                     data = infile.read(1024*4)
-                    if data == "":
+                    if not data:
                         break
                     out.write(data)
                 infile.close()
                 out.close()
-        except Exception, e:
+        except Exception as e:
             raise NoteBookError(_("Cannot copy file '%s'" % filename), e)
 
         # set attr
@@ -709,7 +712,7 @@ class NoteBookNode (object):
             self._attr["nodeid"] = new_nodeid()
         self._attr["parentids"] = [self._parent._attr["nodeid"]]
         self._attr["childrenids"] = []
-        self._attr.setdefault("order", sys.maxint)
+        self._attr.setdefault("order", sys.maxsize)
 
         self._init_attr()
 
@@ -995,7 +998,7 @@ class NoteBookNode (object):
         self._children = list(self._iter_children())
 
         # assign orders
-        self._children.sort(key=lambda x: x._attr.get("order", sys.maxint))
+        self._children.sort(key=lambda x: x._attr.get("order", sys.maxsize))
         self._set_child_order()
 
     def _iter_children(self):
@@ -1471,7 +1474,7 @@ class NoteBook (NoteBookNode):
                                             {"title": TRASH_NAME})
                 self._add_child(self._trash)
 
-            except NoteBookError, e:
+            except NoteBookError as e:
                 raise NoteBookError(_("Cannot create Trash folder"), e)
 
     def is_trash_dir(self, node):
@@ -1551,7 +1554,7 @@ class NoteBook (NoteBookNode):
             # determine open icon filename
             newfilename_open = startname
             if number:
-                newfilename_open += u"-" + unicode(number)
+                newfilename_open += u"-" + str(number)
             else:
                 number = 2
             newfilename_open += u"-open" + ext
@@ -1695,9 +1698,9 @@ class NoteBook (NoteBookNode):
                       u'</notebook>\n')
             out.close()
 
-        except (IOError, OSError), e:
+        except (IOError, OSError) as e:
             raise NoteBookError(_("Cannot save notebook preferences"), e)
-        except Exception, e:
+        except Exception as e:
             raise NoteBookError(_("File format error"), e)
 
     def read_preferences(self, infile=None):
@@ -1707,10 +1710,10 @@ class NoteBook (NoteBookNode):
                 infile = self.open_file(PREF_FILE, "r", codec="utf-8")
             root = ET.fromstring(infile.read())
             tree = ET.ElementTree(root)
-        except IOError, e:
+        except IOError as e:
             raise NoteBookError(_("Cannot read notebook preferences %s") %
                                 self.get_file(PREF_FILE), e)
-        except Exception, e:
+        except Exception as e:
             keepnote.log_error(e)
             #if recover:
             #    if infile:
@@ -1740,7 +1743,7 @@ class NoteBook (NoteBookNode):
                 data = orderdict.OrderDict()
         else:
             raise NoteBookError(_("Cannot read notebook preferences %s") %
-                                self.get_file(PREF_FILE), e)
+                                self.get_file(PREF_FILE))
 
         data["version"] = version
         self.pref.set_data(data)

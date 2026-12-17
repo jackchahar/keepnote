@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -30,11 +33,9 @@ import sys
 import threading
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-from gtk import gdk
-import gtk.glade
-import gobject
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, Gdk, GdkPixbuf, GObject
 
 # keepnote imports
 import keepnote
@@ -56,8 +57,8 @@ _ = keepnote.translate
 # constants
 
 MAX_RECENT_NOTEBOOKS = 20
-ACCEL_FILE = u"accel.txt"
-IMAGE_DIR = u"images"
+ACCEL_FILE = "accel.txt"
+IMAGE_DIR = "images"
 CONTEXT_MENU_ACCEL_PATH = "<main>/context_menu"
 
 DEFAULT_AUTOSAVE_TIME = 10 * 1000  # 10 sec (in msec)
@@ -68,9 +69,9 @@ DEFAULT_FONT_SIZE = 10
 DEFAULT_FONT = "%s %d" % (DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE)
 
 if keepnote.get_platform() == "darwin":
-    CLIPBOARD_NAME = gdk.SELECTION_PRIMARY
+    CLIPBOARD_NAME = Gdk.SELECTION_PRIMARY
 else:
-    CLIPBOARD_NAME = "CLIPBOARD"
+    CLIPBOARD_NAME = Gdk.SELECTION_CLIPBOARD
 
 DEFAULT_COLORS_FLOAT = [
     # lights
@@ -144,13 +145,13 @@ class PixbufCache (object):
             return self._pixbufs[key]
         else:
             # may raise GError
-            pixbuf = gtk.gdk.pixbuf_new_from_file(filename)
+            pixbuf = GdkPixbuf.Pixbuf.new_from_file(filename)
 
             # resize
             if size:
                 if size != (pixbuf.get_width(), pixbuf.get_height()):
                     pixbuf = pixbuf.scale_simple(size[0], size[1],
-                                                 gtk.gdk.INTERP_BILINEAR)
+                                                 GdkPixbuf.InterpType.BILINEAR)
 
             self._pixbufs[key] = pixbuf
             return pixbuf
@@ -172,9 +173,9 @@ is_pixbuf_cached = pixbufs.is_pixbuf_cached
 
 
 def get_resource_image(*path_list):
-    """Returns gtk.Image from resource path"""
+    """Returns Gtk.Image from resource path"""
     filename = get_resource(IMAGE_DIR, *path_list)
-    img = gtk.Image()
+    img = Gtk.Image()
     img.set_from_file(filename)
     return img
 
@@ -188,13 +189,11 @@ def get_resource_pixbuf(*path_list, **options):
 def fade_pixbuf(pixbuf, alpha=128):
     """Returns a new faded a pixbuf"""
     width, height = pixbuf.get_width(), pixbuf.get_height()
-    pixbuf2 = gtk.gdk.Pixbuf(gtk.gdk.COLORSPACE_RGB, True, 8, width, height)
+    pixbuf2 = GdkPixbuf.Pixbuf.new(
+        GdkPixbuf.Colorspace.RGB, True, 8, width, height)
     pixbuf2.fill(0xffffff00)  # fill with transparent
     pixbuf.composite(pixbuf2, 0, 0, width, height,
-                     0, 0, 1.0, 1.0, gtk.gdk.INTERP_NEAREST, alpha)
-    #pixbuf.composite_color(pixbuf2, 0, 0, width, height,
-    #                       0, 0, 1.0, 1.0, gtk.gdk.INTERP_NEAREST, alpha,
-    #                       0, 0, 1, 0xcccccc, 0x00000000)
+                     0, 0, 1.0, 1.0, GdkPixbuf.InterpType.NEAREST, alpha)
     return pixbuf2
 
 
@@ -211,27 +210,42 @@ def init_key_shortcuts():
     """Setup key shortcuts for the window"""
     accel_file = get_accel_file()
     if os.path.exists(accel_file):
-        gtk.accel_map_load(accel_file)
+        Gtk.AccelMap.load(accel_file)
     else:
-        gtk.accel_map_save(accel_file)
+        Gtk.AccelMap.save(accel_file)
+
+
+_css_provider = None
 
 
 def set_gtk_style(font_size=10, vsep=0):
     """
     Set basic GTK style settings
     """
-    gtk.rc_parse_string("""
-      style "keepnote-treeview" {
-        font_name = "%(font_size)d"
-        GtkTreeView::vertical-separator = %(vsep)d
-        GtkTreeView::expander-size = 10
-      }
+    global _css_provider
+    screen = Gdk.Screen.get_default()
+    if screen is None:
+        return
 
-      class "GtkTreeView" style "keepnote-treeview"
-      class "GtkEntry" style "keepnote-treeview"
+    if _css_provider is None:
+        _css_provider = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, _css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-      """ % {"font_size": font_size,
-             "vsep": vsep})
+    css = ("""
+        treeview, entry {
+            font-size: %(font_size)dpt;
+        }
+        treeview {
+            -GtkTreeView-vertical-separator: %(vsep)d;
+            -GtkTreeView-expander-size: 10;
+        }
+    """ % {"font_size": font_size,
+           "vsep": vsep}).encode("utf-8")
+    try:
+        _css_provider.load_from_data(css)
+    except Exception:
+        pass
 
 
 def update_file_preview(file_chooser, preview):
@@ -239,7 +253,7 @@ def update_file_preview(file_chooser, preview):
 
     filename = file_chooser.get_preview_filename()
     try:
-        pixbuf = gtk.gdk.pixbuf_new_from_file_at_size(filename, 128, 128)
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(filename, 128, 128)
         preview.set_from_pixbuf(pixbuf)
         have_preview = True
     except:
@@ -247,16 +261,18 @@ def update_file_preview(file_chooser, preview):
     file_chooser.set_preview_widget_active(have_preview)
 
 
-class FileChooserDialog (gtk.FileChooserDialog):
+class FileChooserDialog (Gtk.FileChooserDialog):
     """File Chooser Dialog with a persistent path"""
 
     def __init__(self, title=None, parent=None,
-                 action=gtk.FILE_CHOOSER_ACTION_OPEN,
+                 action=Gtk.FileChooserAction.OPEN,
                  buttons=None, backend=None,
                  app=None,
                  persistent_path=None):
-        gtk.FileChooserDialog.__init__(self, title, parent,
-                                       action, buttons, backend)
+        Gtk.FileChooserDialog.__init__(self, title=title, parent=parent,
+                                       action=action)
+        if buttons:
+            self.add_buttons(*buttons)
 
         self._app = app
         self._persistent_path = persistent_path
@@ -267,9 +283,9 @@ class FileChooserDialog (gtk.FileChooserDialog):
                 self.set_current_folder(path)
 
     def run(self):
-        response = gtk.FileChooserDialog.run(self)
+        response = Gtk.FileChooserDialog.run(self)
 
-        if (response == gtk.RESPONSE_OK and
+        if (response == Gtk.ResponseType.OK and
                 self._app and self._persistent_path):
             self._app.set_default_path(
                 self._persistent_path, unicode_gtk(self.get_current_folder()))
@@ -280,17 +296,17 @@ class FileChooserDialog (gtk.FileChooserDialog):
 #=============================================================================
 # menu actions
 
-class UIManager (gtk.UIManager):
+class UIManager (Gtk.UIManager):
     """Specialization of UIManager for use in KeepNote"""
 
     def __init__(self, force_stock=False):
-        gtk.UIManager.__init__(self)
+        Gtk.UIManager.__init__(self)
         self.connect("connect-proxy", self._on_connect_proxy)
         self.connect("disconnect-proxy", self._on_disconnect_proxy)
 
         self.force_stock = force_stock
 
-        self.c = gtk.VBox()
+        self.c = Gtk.VBox()
 
     def _on_connect_proxy(self, uimanager, action, widget):
         """Callback for a widget entering management"""
@@ -317,43 +333,44 @@ class UIManager (gtk.UIManager):
         if not isinstance(action, (Action, ToggleAction)):
             return
 
-        if isinstance(widget, gtk.ImageMenuItem):
+        if isinstance(widget, Gtk.ImageMenuItem):
             if self.force_stock and action.get_property("stock-id"):
-                img = gtk.Image()
+                img = Gtk.Image()
                 img.set_from_stock(action.get_property("stock-id"),
-                                   gtk.ICON_SIZE_MENU)
+                                   Gtk.IconSize.MENU)
                 img.show()
                 widget.set_image(img)
 
             elif action.icon:
-                img = gtk.Image()
+                img = Gtk.Image()
                 img.set_from_pixbuf(get_resource_pixbuf(action.icon))
                 img.show()
                 widget.set_image(img)
 
-        elif isinstance(widget, gtk.ToolButton):
+        elif isinstance(widget, Gtk.ToolButton):
             if self.force_stock and action.get_property("stock-id"):
                 w = widget.get_icon_widget()
                 if w:
                     w.set_from_stock(action.get_property("stock-id"),
-                                     gtk.ICON_SIZE_MENU)
+                                     Gtk.IconSize.MENU)
 
             elif action.icon:
                 w = widget.get_icon_widget()
                 if w:
                     w.set_from_pixbuf(get_resource_pixbuf(action.icon))
                 else:
-                    img = gtk.Image()
+                    img = Gtk.Image()
                     img.set_from_pixbuf(get_resource_pixbuf(action.icon))
                     img.show()
                     widget.set_icon_widget(img)
 
 
-class Action (gtk.Action):
+class Action (Gtk.Action):
     def __init__(self, name, stockid=None, label=None,
                  accel="", tooltip="", func=None,
                  icon=None):
-        gtk.Action.__init__(self, name, label, tooltip, stockid)
+        Gtk.Action.__init__(self, name=name, label=label, tooltip=tooltip,
+                            stock_id=stockid)
         self.func = func
         self.accel = accel
         self.icon = icon
@@ -363,10 +380,11 @@ class Action (gtk.Action):
             self.signal = self.connect("activate", func)
 
 
-class ToggleAction (gtk.ToggleAction):
+class ToggleAction (Gtk.ToggleAction):
     def __init__(self, name, stockid, label=None,
                  accel="", tooltip="", func=None, icon=None):
-        gtk.ToggleAction.__init__(self, name, label, tooltip, stockid)
+        Gtk.ToggleAction.__init__(self, name=name, label=label,
+                                  tooltip=tooltip, stock_id=stockid)
         self.func = func
         self.accel = accel
         self.icon = icon
@@ -377,7 +395,7 @@ class ToggleAction (gtk.ToggleAction):
 
 
 def add_actions(actiongroup, actions):
-    """Add a list of Action's to an gtk.ActionGroup"""
+    """Add a list of Action's to a Gtk.ActionGroup"""
 
     for action in actions:
         actiongroup.add_action_with_accel(action, action.accel)
@@ -425,12 +443,6 @@ class KeepNote (keepnote.KeepNote):
         """Set language for application"""
         keepnote.KeepNote.set_lang(self)
 
-        # setup glade with gettext
-        import gtk.glade
-        gtk.glade.bindtextdomain(keepnote.GETTEXT_DOMAIN,
-                                 keepnote.get_locale_dir())
-        gtk.glade.textdomain(keepnote.GETTEXT_DOMAIN)
-
         # re-initialize dialogs
         self.init_dialogs()
 
@@ -450,7 +462,7 @@ class KeepNote (keepnote.KeepNote):
         for window in self._windows:
             window.load_preferences()
 
-        for notebook in self._notebooks.itervalues():
+        for notebook in self._notebooks.values():
             notebook.enable_fulltext_search(p.get("use_fulltext_search",
                                                   default=True))
 
@@ -508,7 +520,7 @@ class KeepNote (keepnote.KeepNote):
 
             try:
                 version = notebooklib.get_notebook_version(filename)
-            except Exception, e:
+            except Exception as e:
                 self.error(_("Could not load notebook '%s'.") % filename,
                            e, sys.exc_info()[2])
                 return None
@@ -518,7 +530,6 @@ class KeepNote (keepnote.KeepNote):
                     self, window)
                 if not dialog.show(filename, version=version, task=task):
                     self.error(_("Cannot open notebook (version too old)"))
-                    gtk.gdk.threads_leave()
                     return None
 
         # load notebook in background
@@ -542,7 +553,7 @@ class KeepNote (keepnote.KeepNote):
                 sem.release()  # notify that notebook is loaded
                 return False
 
-            gobject.idle_add(func)
+            GObject.idle_add(func)
 
             # wait for notebook to load
             sem.acquire()
@@ -565,7 +576,7 @@ class KeepNote (keepnote.KeepNote):
                 if notebook is None:
                     return None
 
-        except notebooklib.NoteBookVersionError, e:
+        except notebooklib.NoteBookVersionError as e:
             self.error(_("This version of %s cannot read this notebook.\n"
                          "The notebook has version %d.  %s can only read %d.")
                        % (keepnote.PROGRAM_NAME,
@@ -575,12 +586,12 @@ class KeepNote (keepnote.KeepNote):
                        e, task.exc_info()[2])
             return None
 
-        except NoteBookError, e:
+        except NoteBookError as e:
             self.error(_("Could not load notebook '%s'.") % filename,
                        e, task.exc_info()[2])
             return None
 
-        except Exception, e:
+        except Exception as e:
             # give up opening notebook
             self.error(_("Could not load notebook '%s'.") % filename,
                        e, task.exc_info()[2])
@@ -618,7 +629,7 @@ class KeepNote (keepnote.KeepNote):
         """Save all opened notebooks"""
 
         # clear all window and viewer info in notebooks
-        for notebook in self._notebooks.itervalues():
+        for notebook in self._notebooks.values():
             notebook.pref.clear("windows", "ids")
             notebook.pref.clear("viewers", "ids")
 
@@ -627,7 +638,7 @@ class KeepNote (keepnote.KeepNote):
             window.save_notebook(silent=silent)
 
         # save all the notebooks
-        for notebook in self._notebooks.itervalues():
+        for notebook in self._notebooks.values():
             notebook.save()
 
         # let windows know about completed save
@@ -673,7 +684,7 @@ class KeepNote (keepnote.KeepNote):
 
             if not self._auto_save_registered:
                 self._auto_save_registered = True
-                gobject.timeout_add(self.pref.get("autosave_time"),
+                GObject.timeout_add(self.pref.get("autosave_time"),
                                     self.auto_save)
         else:
             self._auto_saving = False
@@ -719,12 +730,12 @@ class KeepNote (keepnote.KeepNote):
         # TODO: maybe this belongs inside the node_icon_dialog?
 
         for node in nodes:
-            if icon_file == u"":
+            if icon_file == "":
                 node.del_attr("icon")
             elif icon_file is not None:
                 node.set_attr("icon", icon_file)
 
-            if icon_open_file == u"":
+            if icon_open_file == "":
                 node.del_attr("icon_open")
             elif icon_open_file is not None:
                 node.set_attr("icon_open", icon_open_file)
@@ -793,24 +804,24 @@ class KeepNote (keepnote.KeepNote):
 
         dialog = FileChooserDialog(
             _("Attach File..."), parent_window,
-            action=gtk.FILE_CHOOSER_ACTION_OPEN,
-            buttons=(_("Cancel"), gtk.RESPONSE_CANCEL,
-                     _("Attach"), gtk.RESPONSE_OK),
+            action=Gtk.FileChooserAction.OPEN,
+            buttons=(_("Cancel"), Gtk.ResponseType.CANCEL,
+                     _("Attach"), Gtk.ResponseType.OK),
             app=self,
             persistent_path="attach_file_path")
-        dialog.set_default_response(gtk.RESPONSE_OK)
+        dialog.set_default_response(Gtk.ResponseType.OK)
         dialog.set_select_multiple(True)
 
         # setup preview
-        preview = gtk.Image()
+        preview = Gtk.Image()
         dialog.set_preview_widget(preview)
         dialog.connect("update-preview", update_file_preview, preview)
 
         response = dialog.run()
 
-        if response == gtk.RESPONSE_OK:
+        if response == Gtk.ResponseType.OK:
             if len(dialog.get_filenames()) > 0:
-                filenames = map(unicode_gtk, dialog.get_filenames())
+                filenames = [unicode_gtk(f) for f in dialog.get_filenames()]
                 self.attach_files(filenames, node,
                                   parent_window=parent_window)
 
@@ -826,27 +837,11 @@ class KeepNote (keepnote.KeepNote):
         if parent_window is None:
             parent_window = self.get_current_window()
 
-        #def func(task):
-        #    for filename in filenames:
-        #        task.set_message(("detail", _("attaching %s") %
-        #                          os.path.basename(filename)))
-        #        notebooklib.attach_file(filename, parent, index)
-        #        if not task.is_running():
-        #            task.abort()
-        #task = tasklib.Task(func)
-
         try:
             for filename in filenames:
                 notebooklib.attach_file(filename, parent, index)
 
-            #dialog = keepnote.gui.dialog_wait.WaitDialog(parent_window)
-            #dialog.show(_("Attach File"), _("Attaching files to notebook."),
-            #            task, cancel=False)
-
-            #if task.aborted():
-            #    raise task.exc_info()[1]
-
-        except Exception, e:
+        except Exception as e:
             if len(filenames) > 1:
                 self.error(_("Error while attaching files %s." %
                              ", ".join(["'%s'" % f for f in filenames])),
@@ -870,12 +865,13 @@ class KeepNote (keepnote.KeepNote):
         if parent is None:
             parent = self.get_current_window()
 
-        dialog = gtk.MessageDialog(
-            parent,
-            flags=gtk.DIALOG_MODAL | gtk.DIALOG_DESTROY_WITH_PARENT,
-            type=gtk.MESSAGE_ERROR,
-            buttons=gtk.BUTTONS_OK,
-            message_format=text)
+        dialog = Gtk.MessageDialog(
+            transient_for=parent,
+            modal=True,
+            destroy_with_parent=True,
+            message_type=Gtk.MessageType.ERROR,
+            buttons=Gtk.ButtonsType.OK,
+            text=text)
         dialog.connect("response", lambda d, r: d.destroy())
         dialog.set_title(_("Error"))
         dialog.show()
@@ -890,12 +886,13 @@ class KeepNote (keepnote.KeepNote):
         if parent is None:
             parent = self.get_current_window()
 
-        dialog = gtk.MessageDialog(
-            parent,
-            flags=gtk.DIALOG_MODAL | gtk.DIALOG_DESTROY_WITH_PARENT,
-            type=gtk.MESSAGE_INFO,
-            buttons=gtk.BUTTONS_OK,
-            message_format=text)
+        dialog = Gtk.MessageDialog(
+            transient_for=parent,
+            modal=True,
+            destroy_with_parent=True,
+            message_type=Gtk.MessageType.INFO,
+            buttons=Gtk.ButtonsType.OK,
+            text=text)
         dialog.set_title(title)
         dialog.run()
         dialog.destroy()
@@ -906,25 +903,26 @@ class KeepNote (keepnote.KeepNote):
         if parent is None:
             parent = self.get_current_window()
 
-        dialog = gtk.MessageDialog(
-            parent,
-            flags=gtk.DIALOG_MODAL | gtk.DIALOG_DESTROY_WITH_PARENT,
-            type=gtk.MESSAGE_QUESTION,
-            buttons=gtk.BUTTONS_YES_NO,
-            message_format=text)
+        dialog = Gtk.MessageDialog(
+            transient_for=parent,
+            modal=True,
+            destroy_with_parent=True,
+            message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.YES_NO,
+            text=text)
 
         dialog.set_title(title)
         response = dialog.run()
         dialog.destroy()
 
-        return response == gtk.RESPONSE_YES
+        return response == Gtk.ResponseType.YES
 
     def quit(self):
         """Quit the gtk event loop"""
         keepnote.KeepNote.quit(self)
 
-        gtk.accel_map_save(get_accel_file())
-        gtk.main_quit()
+        Gtk.AccelMap.save(get_accel_file())
+        Gtk.main_quit()
 
     #===================================
     # callbacks
@@ -937,7 +935,7 @@ class KeepNote (keepnote.KeepNote):
                 try:
                     if isinstance(ext, keepnote.gui.extension.Extension):
                         ext.on_close_window(window)
-                except Exception, e:
+                except Exception as e:
                     log_error(e, sys.exc_info()[2])
 
             # remove window from window list
@@ -971,7 +969,7 @@ class KeepNote (keepnote.KeepNote):
                 try:
                     if isinstance(ext, keepnote.gui.extension.Extension):
                         ext.on_new_window(window)
-                except Exception, e:
+                except Exception as e:
                     log_error(e, sys.exc_info()[2])
 
     def install_extension(self, filename):

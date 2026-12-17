@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,10 +28,9 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk.glade
-import gobject
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, GObject
 
 # keepnote imports
 import keepnote
@@ -37,13 +39,13 @@ import keepnote
 _ = keepnote.translate
 
 
-class KeepNoteEditor (gtk.VBox):
+class KeepNoteEditor (Gtk.VBox):
     """
     Base class for all KeepNoteEditors
     """
 
     def __init__(self, app):
-        gtk.VBox.__init__(self, False, 0)
+        Gtk.VBox.__init__(self, homogeneous=False, spacing=0)
         self._app = app
         self._notebook = None
         self._textview = None
@@ -95,20 +97,22 @@ class KeepNoteEditor (gtk.VBox):
 
 
 # add new signals to KeepNoteEditor
-gobject.type_register(KeepNoteEditor)
-gobject.signal_new("view-node", KeepNoteEditor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("visit-node", KeepNoteEditor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("modified", KeepNoteEditor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object, bool))
-gobject.signal_new("font-change", KeepNoteEditor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("error", KeepNoteEditor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (str, object))
-gobject.signal_new("child-activated", KeepNoteEditor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object, object))
-gobject.signal_new("window-request", KeepNoteEditor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (str,))
-gobject.signal_new("make-link", KeepNoteEditor, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, ())
+GObject.type_register(KeepNoteEditor)
+GObject.signal_new("view-node", KeepNoteEditor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("visit-node", KeepNoteEditor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("modified", KeepNoteEditor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object, bool))
+GObject.signal_new("font-change", KeepNoteEditor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("error", KeepNoteEditor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (str, object))
+GObject.signal_new("child-activated", KeepNoteEditor,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object, object))
+GObject.signal_new("window-request", KeepNoteEditor,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (str,))
+GObject.signal_new("make-link", KeepNoteEditor, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, ())

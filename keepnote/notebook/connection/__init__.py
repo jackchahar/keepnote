@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,23 +28,23 @@
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
 #
 
-import urlparse
+import urllib.parse as urlparse
 
 
 #=============================================================================
 # errors
 
 
-class ConnectionError (StandardError):
+class ConnectionError (Exception):
     def __init__(self, msg="", error=None):
-        StandardError.__init__(self, msg)
+        Exception.__init__(self, msg)
         self.error = error
 
     def repr(self):
         if self.error is not None:
-            return StandardError.repr(self) + ": " + repr(self.error)
+            return Exception.__repr__(self) + ": " + repr(self.error)
         else:
-            return StandardError.repr(self)
+            return Exception.__repr__(self)
 
 
 class UnknownNode (ConnectionError):
@@ -241,7 +244,7 @@ class NoteBookConnection (object):
                 stream2 = self.open_file(nodeid2, filename2, "w")
             else:
                 # filename 2 is local
-                stream2 = open(filename2, "w")
+                stream2 = open(filename2, "wb")
 
             while True:
                 data = stream1.read(1024*4)

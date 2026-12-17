@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -27,15 +30,13 @@
 # python imports
 import os
 import tempfile
-import urllib2
+import urllib.request
 from itertools import chain
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gobject
-import gtk
-from gtk import gdk
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, Gdk, GdkPixbuf, GObject
 
 # TODO: remove
 # keepnote imports
@@ -77,7 +78,7 @@ IGNORE_TAGS = set(["gtkspell-misspelled"])
 MAX_UNDOS = 100
 
 # string for bullet points
-BULLET_STR = u"\u2022 "
+BULLET_STR = "\u2022 "
 
 # NOTE: use a blank user agent for downloading images
 # many websites refuse the python user agent
@@ -99,8 +100,8 @@ def download_file(url, filename):
 
     try:
         # open url and download image
-        opener = urllib2.build_opener()
-        request = urllib2.Request(url)
+        opener = urllib.request.build_opener()
+        request = urllib.request.Request(url)
         request.add_header('User-Agent', USER_AGENT)
         infile = opener.open(request)
 
@@ -120,20 +121,20 @@ def download_file(url, filename):
 # TODO: remove init signals
 
 
-class BaseWidget (gtk.EventBox):
+class BaseWidget (Gtk.EventBox):
     """Widgets in RichTextBuffer must support this interface"""
 
     def __init__(self):
-        gtk.EventBox.__init__(self)
+        Gtk.EventBox.__init__(self)
 
         # TODO: will this be configurable?
         # set to white background
-        self.modify_bg(gtk.STATE_NORMAL, gdk.Color(*DEFAULT_BGCOLOR))
-
-        # gtk.STATE_ACTIVE
-        # gtk.STATE_PRELIGHT
-        # gtk.STATE_SELECTED
-        # gtk.STATE_INSENSITIVE
+        self.override_background_color(
+            Gtk.StateFlags.NORMAL,
+            Gdk.RGBA(DEFAULT_BGCOLOR[0] / 65535.0,
+                     DEFAULT_BGCOLOR[1] / 65535.0,
+                     DEFAULT_BGCOLOR[2] / 65535.0,
+                     1.0))
 
     def highlight(self):
         pass
@@ -142,12 +143,7 @@ class BaseWidget (gtk.EventBox):
         pass
 
     def show(self):
-        gtk.EventBox.show_all(self)
-
-
-#gobject.type_register(BaseWidget)
-#gobject.signal_new("init", BaseWidget, gobject.SIGNAL_RUN_LAST,
-#                   gobject.TYPE_NONE, ())
+        Gtk.EventBox.show_all(self)
 
 
 class RichTextSep (BaseWidget):
@@ -155,27 +151,26 @@ class RichTextSep (BaseWidget):
 
     def __init__(self):
         BaseWidget.__init__(self)
-        self._sep = gtk.HSeparator()
+        self._sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
         self.add(self._sep)
         self._size = None
 
-        self._sep.modify_bg(gtk.STATE_NORMAL, gdk.Color(* DEFAULT_HR_COLOR))
-        self._sep.modify_fg(gtk.STATE_NORMAL, gdk.Color(* DEFAULT_HR_COLOR))
+        hr_rgba = Gdk.RGBA(DEFAULT_HR_COLOR[0] / 65535.0,
+                           DEFAULT_HR_COLOR[1] / 65535.0,
+                           DEFAULT_HR_COLOR[2] / 65535.0,
+                           1.0)
+        self._sep.override_background_color(Gtk.StateFlags.NORMAL, hr_rgba)
+        self._sep.override_color(Gtk.StateFlags.NORMAL, hr_rgba)
 
-        self.connect("size-request", self._on_resize)
         self.connect("parent-set", self._on_parent_set)
 
-        self._resizes_id = None
-
-        #pixbuf = gdk.Pixbuf(gdk.COLORSPACE_RGB, False, 8, width, height)
-        #pixbuf.fill(color)
-        #self._widget.set_from_pixbuf(pixbuf)
-        #self._widget.img.set_padding(0, padding)
+        self._resize_id = None
 
     def _on_parent_set(self, widget, old_parent):
         """Callback for changing parent"""
-        if old_parent:
+        if old_parent and self._resize_id:
             old_parent.disconnect(self._resize_id)
+            self._resize_id = None
 
         if self.get_parent():
             self._resize_id = self.get_parent().connect("size-allocate",
@@ -184,20 +179,26 @@ class RichTextSep (BaseWidget):
     def _on_size_change(self, widget, req):
         """callback for parent's changed size allocation"""
         w, h = self.get_desired_size()
-        self.set_size_request(w, h)
+        if w > 0 and h > 0:
+            self.set_size_request(w, h)
 
-    def _on_resize(self, sep, req):
-        """Callback for widget resize"""
-        w, h = self.get_desired_size()
-        req.width = w
-        req.height = h
+    def do_get_preferred_width(self):
+        w, _ = self.get_desired_size()
+        w = max(w, 1)
+        return (w, w)
+
+    def do_get_preferred_height(self):
+        _, h = self.get_desired_size()
+        h = max(h, 1)
+        return (h, h)
 
     def get_desired_size(self):
         """Returns the desired size"""
         HR_HORIZONTAL_MARGIN = 20
         HR_VERTICAL_MARGIN = 10
-        self._size = (self.get_parent().get_allocation().width -
-                      HR_HORIZONTAL_MARGIN,
+        parent = self.get_parent()
+        width = parent.get_allocation().width if parent else 100
+        self._size = (max(1, width - HR_HORIZONTAL_MARGIN),
                       HR_VERTICAL_MARGIN)
         return self._size
 
@@ -217,12 +218,12 @@ class RichTextHorizontalRule (RichTextAnchor):
 
 
 class BaseImage (BaseWidget):
-    """Subclasses gtk.Image to make an Image Widget that can be used within
-       RichTextViewS"""
+    """Subclasses Gtk.Image to make an Image Widget that can be used within
+       RichTextViews"""
 
     def __init__(self, *args, **kargs):
         BaseWidget.__init__(self)
-        self._img = gtk.Image(*args, **kargs)
+        self._img = Gtk.Image(*args, **kargs)
         self._img.show()
         self.add(self._img)
 
@@ -238,11 +239,14 @@ class BaseImage (BaseWidget):
     def set_from_stock(self, stock, size):
         self._img.set_from_stock(stock, size)
 
+    def set_from_icon_name(self, name, size):
+        self._img.set_from_icon_name(name, size)
+
 
 def get_image_format(filename):
     """Returns the image format for a filename"""
     f, ext = os.path.splitext(filename)
-    ext = ext.replace(u".", "").lower()
+    ext = ext.replace(".", "").lower()
     if ext == "jpg":
         ext = "jpeg"
     return ext
@@ -261,9 +265,12 @@ class RichTextImage (RichTextAnchor):
         self._save_needed = False
 
     def __del__(self):
-        for widget in self._widgets:
-            widget.disconnect("destroy")
-            widget.disconnect("button-press-event")
+        for widget in list(self._widgets.values()):
+            try:
+                widget.disconnect_by_func(self._on_image_destroy)
+                widget.disconnect_by_func(self._on_clicked)
+            except Exception:
+                pass
 
     def add_view(self, view):
         self._widgets[view] = BaseImage()
@@ -305,7 +312,7 @@ class RichTextImage (RichTextAnchor):
         # TODO: make more checks on saving
         if self._pixbuf:
             ext = get_image_format(filename)
-            self._pixbuf_original.save(filename, ext)
+            self._pixbuf_original.savev(filename, ext, [], [])
             self._save_needed = False
 
     def write_stream(self, stream, filename="image.png"):
@@ -313,12 +320,10 @@ class RichTextImage (RichTextAnchor):
         Write image to stream
         'filename' is used to infer picture format only.
         """
-
-        def write(buf):
-            stream.write(buf)
-            return True
-        format = get_image_format(filename)
-        self._pixbuf_original.save_to_callback(write, format)
+        fmt = get_image_format(filename)
+        ok, data = self._pixbuf_original.save_to_bufferv(fmt, [], [])
+        if ok:
+            stream.write(data)
         self._save_needed = False
 
     def copy(self):
@@ -347,7 +352,7 @@ class RichTextImage (RichTextAnchor):
             self._filename = os.path.basename(filename)
 
         try:
-            self._pixbuf_original = gdk.pixbuf_new_from_file(filename)
+            self._pixbuf_original = GdkPixbuf.Pixbuf.new_from_file(filename)
 
         except Exception:
             # use missing image instead
@@ -359,12 +364,12 @@ class RichTextImage (RichTextAnchor):
             if self.is_size_set():
                 self.scale(self._size[0], self._size[1], False)
 
-            for widget in self.get_all_widgets().itervalues():
+            for widget in self.get_all_widgets().values():
                 widget.set_from_pixbuf(self._pixbuf)
 
     def set_from_stream(self, stream):
 
-        loader = gtk.gdk.PixbufLoader()
+        loader = GdkPixbuf.PixbufLoader()
         try:
             loader.write(stream.read())
             loader.close()
@@ -378,13 +383,13 @@ class RichTextImage (RichTextAnchor):
             if self.is_size_set():
                 self.scale(self._size[0], self._size[1], False)
 
-            for widget in self.get_all_widgets().itervalues():
+            for widget in self.get_all_widgets().values():
                 widget.set_from_pixbuf(self._pixbuf)
 
     def set_no_image(self):
         """Set the 'no image' icon"""
-        for widget in self.get_all_widgets().itervalues():
-            widget.set_from_stock(gtk.STOCK_MISSING_IMAGE, gtk.ICON_SIZE_MENU)
+        for widget in self.get_all_widgets().values():
+            widget.set_from_icon_name("image-missing", Gtk.IconSize.MENU)
         self._pixbuf_original = None
         self._pixbuf = None
 
@@ -398,7 +403,7 @@ class RichTextImage (RichTextAnchor):
         if self.is_size_set():
             self.scale(self._size[0], self._size[1], True)
         else:
-            for widget in self.get_all_widgets().itervalues():
+            for widget in self.get_all_widgets().values():
                 widget.set_from_pixbuf(self._pixbuf)
 
     def set_from_url(self, url, filename=None):
@@ -466,7 +471,7 @@ class RichTextImage (RichTextAnchor):
             if self._pixbuf != self._pixbuf_original:
                 self._pixbuf = self._pixbuf_original
                 if self._pixbuf is not None and set_widget:
-                    for widget in self.get_all_widgets().itervalues():
+                    for widget in self.get_all_widgets().values():
                         widget.set_from_pixbuf(self._pixbuf)
 
         elif self._pixbuf_original is not None:
@@ -483,10 +488,10 @@ class RichTextImage (RichTextAnchor):
                 height = int(factor * height2)
 
             self._pixbuf = self._pixbuf_original.scale_simple(
-                width, height, gtk.gdk.INTERP_BILINEAR)
+                width, height, GdkPixbuf.InterpType.BILINEAR)
 
             if set_widget:
-                for widget in self.get_all_widgets().itervalues():
+                for widget in self.get_all_widgets().values():
                     widget.set_from_pixbuf(self._pixbuf)
 
         if self._buffer is not None:
@@ -496,7 +501,7 @@ class RichTextImage (RichTextAnchor):
     # GUI callbacks
 
     def _on_image_destroy(self, widget):
-        for key, value in self._widgets.iteritems():
+        for key, value in list(self._widgets.items()):
             if value == widget:
                 del self._widgets[key]
                 break
@@ -510,7 +515,7 @@ class RichTextImage (RichTextAnchor):
             #self._widgets[None].grab_focus()
             self.emit("selected")
 
-            if event.type == gtk.gdk._2BUTTON_PRESS:
+            if event.type == Gdk.EventType._2BUTTON_PRESS:
                 # double left click activates image
                 self.emit("activated")
 
@@ -568,8 +573,14 @@ class RichTextFont (RichTextBaseFont):
             #style = pango.STYLE_NORMAL
 
         # get colors
-        self.fg_color = color_to_string(attr.fg_color)
-        self.bg_color = color_to_string(attr.bg_color)
+        fg = getattr(attr, "fg_color", None)
+        if fg is None and hasattr(attr, "appearance"):
+            fg = attr.appearance.fg_color
+        bg = getattr(attr, "bg_color", None)
+        if bg is None and hasattr(attr, "appearance"):
+            bg = attr.appearance.bg_color
+        self.fg_color = color_to_string(fg) if fg is not None else "#000000000000"
+        self.bg_color = color_to_string(bg) if bg is not None else "#ffffffffffff"
 
         mod_class = tag_table.get_tag_class("mod")
 
@@ -626,7 +637,9 @@ class RichTextBuffer (RichTextBaseBuffer):
 
     """
 
-    def __init__(self, table=RichTextTagTable()):
+    def __init__(self, table=None):
+        if table is None:
+            table = RichTextTagTable()
         RichTextBaseBuffer.__init__(self, table)
 
         # indentation handler
@@ -684,7 +697,7 @@ class RichTextBuffer (RichTextBaseBuffer):
                 end_tag = item[2]
 
                 while not (item[0] == "end" and item[2] == end_tag):
-                    item = contents.next()
+                    item = next(contents)
 
                     if item[0] not in ("text", "anchor") and \
                        item[2] != end_tag:
@@ -997,12 +1010,12 @@ class RichTextBuffer (RichTextBaseBuffer):
             self._anchors_highlighted.clear()
 
 
-gobject.type_register(RichTextBuffer)
-gobject.signal_new("child-added", RichTextBuffer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("child-activated", RichTextBuffer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("child-menu", RichTextBuffer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object, object, object))
-gobject.signal_new("font-change", RichTextBuffer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
+GObject.type_register(RichTextBuffer)
+GObject.signal_new("child-added", RichTextBuffer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("child-activated", RichTextBuffer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("child-menu", RichTextBuffer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object, object, object))
+GObject.signal_new("font-change", RichTextBuffer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))

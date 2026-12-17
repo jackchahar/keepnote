@@ -1,0 +1,38 @@
+# Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar <jackchahar59@gmail.com> (December 2026),
+# based on original KeepNote.
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keepnote"
+version = "0.7.9"
+description = "Cross-platform note-taking application (Python 3 & GTK 3 edition)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "GPL-2.0-or-later" }
+authors = [
+    { name = "Jack Chahar", email = "jackchahar59@gmail.com" },
+]
+maintainers = [
+    { name = "Jack Chahar", email = "jackchahar59@gmail.com" },
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Environment :: Win32 (MS Windows)",
+    "Environment :: X11 Applications :: GTK",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Contact = "mailto:jackchahar59@gmail.com"

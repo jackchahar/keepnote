@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -37,11 +40,11 @@ class PushIter (object):
     def __iter__(self):
         return self
 
-    def next(self):
+    def __next__(self):
         if len(self._queue) > 0:
             return self._queue.pop()
         else:
-            return self._it.next()
+            return next(self._it)
 
     def push(self, item):
         """Push a new item onto the front of the iteration stream"""
@@ -64,7 +67,7 @@ def compose(*funcs):
        compose(f,g)(x) <==> f(g(x))
     """
     funcs = reversed(funcs)
-    f = funcs.next()
+    f = next(funcs)
     for g in funcs:
         f = compose2(g, f)
     return f

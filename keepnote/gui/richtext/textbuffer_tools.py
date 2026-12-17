@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -24,13 +27,17 @@
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
 #
 
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
+
 from keepnote.linked_list import LinkedList
 from keepnote.linked_tree import LinkedTreeNode
 from keepnote.util import PushIter
 
 
 # TextBuffer uses this char for anchors and pixbufs
-ANCHOR_CHAR = u'\ufffc'
+ANCHOR_CHAR = '\ufffc'
 
 
 def iter_buffer_contents(textbuffer, start=None, end=None,
@@ -72,7 +79,7 @@ def iter_buffer_contents(textbuffer, start=None, end=None,
         # namely, advance it2 towards it
         while True:
             # find next achor
-            ret = it2.forward_search(ANCHOR_CHAR, (), stop)
+            ret = it2.forward_search(ANCHOR_CHAR, Gtk.TextSearchFlags(0), stop)
 
             if ret:
                 # anchor found
@@ -143,7 +150,7 @@ def iter_buffer_anchors(textbuffer, start=None, end=None):
 
     while True:
         # find next achor
-        ret = it.forward_search(ANCHOR_CHAR, (), end)
+        ret = it.forward_search(ANCHOR_CHAR, Gtk.TextSearchFlags(0), end)
         if not ret:
             break
 
@@ -483,7 +490,7 @@ class Dom (LinkedTreeNode):
         LinkedTreeNode.__init__(self)
 
     def display_indent(self, indent, *text):
-        print "  " * indent + " ".join(text)
+        print("  " * indent + " ".join(text))
 
     def display(self, indent=0):
         self.display_indent(indent, "Dom")

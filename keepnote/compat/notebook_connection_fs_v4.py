@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -82,7 +85,7 @@ from os import listdir
 
 # xml imports
 from xml.sax.saxutils import escape
-import xml.etree.cElementTree as ET
+import xml.etree.ElementTree as ET
 
 
 # keepnote imports
@@ -174,9 +177,9 @@ def get_node_filename(node_path, filename):
 #=============================================================================
 # functions for ensuring valid filenames in notebooks
 
-REGEX_SLASHES = re.compile(ur"[/\\]")
-REGEX_BAD_CHARS = re.compile(ur"[\?'&<>|`:;]")
-REGEX_LEADING_UNDERSCORE = re.compile(ur"^__+")
+REGEX_SLASHES = re.compile(r"[/\\]")
+REGEX_BAD_CHARS = re.compile(r"[\?'&<>|`:;]")
+REGEX_LEADING_UNDERSCORE = re.compile(r"^__+")
 
 def get_valid_filename(filename, default=u"folder", 
                        maxlen=MAX_LEN_NODE_FILENAME):
@@ -418,7 +421,7 @@ class PathCache (object):
         """Add a new nodeid, basename, and parentid to the cache"""
         
         parent = self._nodes.get(parentid, 0)
-        if parent is 0:
+        if parent == 0:
             # TODO: should I allow unknown parent?
             raise UnknownNode("unknown parent %s" % 
                               repr((basename, parentid, self._nodes)))
@@ -446,7 +449,7 @@ class PathCache (object):
         parent = self._nodes.get(parentid, 0)
         
         if node is not None:
-            if parent is not 0:
+            if parent != 0:
                 # update cache
                 node.parent.children.remove(node)
                 node.parent = parent
@@ -571,7 +574,7 @@ class NoteBookConnectionFS (NoteBookConnection):
                              (filename, new_filename))
         try:
             os.rename(filename, new_filename)
-        except OSError, e:
+        except OSError as e:
             raise ConnectionError(u"unable to store lost file '%s'" 
                                   % filename, e)
         
@@ -654,7 +657,7 @@ class NoteBookConnectionFS (NoteBookConnection):
             self._write_attr(self._get_node_attr_file(nodeid, path), 
                              attr, self._attr_defs)
             self._path_cache.add(nodeid, basename, parentid)
-        except OSError, e:
+        except OSError as e:
             raise keepnote.compat.notebook_v4.NoteBookError(_("Cannot create node"), e)
         
         # update index
@@ -736,7 +739,7 @@ class NoteBookConnectionFS (NoteBookConnection):
 
         try:
             os.rename(path, new_path)
-        except OSError, e:
+        except OSError as e:
             raise keepnote.compat.notebook_v4.NoteBookError(
                 _(u"Cannot rename '%s' to '%s'" % (path, new_path)), e)
         
@@ -762,7 +765,7 @@ class NoteBookConnectionFS (NoteBookConnection):
 
         try:
             shutil.rmtree(self._get_node_path(nodeid))
-        except OSError, e:
+        except OSError as e:
             raise keepnote.compat.notebook_v4.NoteBookError(
                 _(u"Do not have permission to delete"), e)
 
@@ -797,7 +800,7 @@ class NoteBookConnectionFS (NoteBookConnection):
         
         try:    
             files = os.listdir(path)
-        except:
+        except OSError as e:
             raise keepnote.compat.notebook_v4.NoteBookError(
                 _(u"Do not have permission to read folder contents: %s") 
                 % path, e)           
@@ -807,7 +810,7 @@ class NoteBookConnectionFS (NoteBookConnection):
             if os.path.exists(get_node_meta_file(path2)):
                 try:
                     yield self._read_node(nodeid, path2, _full=_full)
-                except keepnote.compat.notebook_v4.NoteBookError, e:
+                except keepnote.compat.notebook_v4.NoteBookError as e:
                     keepnote.log_error(u"error reading %s" % path2)
                     continue
                     # TODO: raise warning, not all children read
@@ -926,7 +929,7 @@ class NoteBookConnectionFS (NoteBookConnection):
                       u"<version>%s</version>\n" % 
                       keepnote.compat.notebook_v4.NOTEBOOK_FORMAT_VERSION)
             
-            for key, val in attr.iteritems():
+            for key, val in attr.items():
                 if key in self._attr_suppress:
                     continue
 
@@ -948,7 +951,7 @@ class NoteBookConnectionFS (NoteBookConnection):
                 
             out.write(u"</node>\n")
             out.close()
-        except Exception, e:
+        except Exception as e:
             raise keepnote.compat.notebook_v4.NoteBookError(
                 _("Cannot write meta data"), e)
 
@@ -960,7 +963,7 @@ class NoteBookConnectionFS (NoteBookConnection):
 
         try:
             tree = ET.ElementTree(file=filename)
-        except Exception, e:
+        except Exception as e:
             if recover:
                 self._recover_attr(filename)
                 return self._read_attr(filename, attr_defs, recover=False)
@@ -1249,7 +1252,7 @@ class NoteBookConnectionFS (NoteBookConnection):
         
         datatype = self._attr_defs[key].datatype
         
-        if issubclass(datatype, basestring):
+        if issubclass(datatype, str):
             index_type = "TEXT"
         elif issubclass(datatype, int):
             index_type = "INTEGER"

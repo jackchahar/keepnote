@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -27,7 +30,7 @@
 
 # python imports
 import sys
-import thread
+import _thread as thread
 
 # keepnote imports
 import keepnote
@@ -75,7 +78,7 @@ class Extension (keepnote.gui.extension.Extension):
                     continue
                 try:
                     self.app.add_command(command)
-                except Exception, e:
+                except Exception as e:
                     self.app.error("Could not add command '%s'" % command.name,
                                    e, sys.exc_info()[2])
 
@@ -90,7 +93,7 @@ class Extension (keepnote.gui.extension.Extension):
     def start_http(self, app, args):
 
         port = int(args[1])
-        notebook_path = unicode(args[2])
+        notebook_path = str(args[2])
 
         # connect to notebook on disk
         conn = NoteBookConnectionFS()

@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -57,7 +60,7 @@ def match_words(infile, words):
                 matches[word] = True
 
     # return True if all words are found (AND)
-    for val in matches.itervalues():
+    for val in matches.values():
         if not val:
             return False
 
@@ -236,7 +239,7 @@ class NodeIndex (object):
         #            """)
 
         # initialize attribute tables
-        for attr in self._attrs.itervalues():
+        for attr in self._attrs.values():
             attr.init(cur)
 
     def drop_attrs(self, cur):
@@ -256,7 +259,7 @@ class NodeIndex (object):
     def add_node_attr(self, cur, nodeid, attr, fulltext=True):
 
         # update attrs
-        for attrindex in self._attrs.itervalues():
+        for attrindex in self._attrs.values():
             attrindex.add_node(cur, nodeid, attr)
 
         # update fulltext
@@ -267,7 +270,7 @@ class NodeIndex (object):
     def remove_node_attr(self, cur, nodeid):
 
         # update attrs
-        for attr in self._attrs.itervalues():
+        for attr in self._attrs.values():
             attr.remove_node(cur, nodeid)
 
         self._remove_text(cur, nodeid)

@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,9 +28,9 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk.glade
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
 
 # keepnote imports
 import keepnote
@@ -70,9 +73,14 @@ class ImageResizeDialog (object):
                 "Cannot resize image that is not properly loaded")
             return
 
-        self.xml = gtk.glade.XML(get_resource("rc", "keepnote.glade"),
-                                 domain=keepnote.GETTEXT_DOMAIN)
-        self.dialog = self.xml.get_widget("image_resize_dialog")
+        self.xml = Gtk.Builder()
+        self.xml.set_translation_domain(keepnote.GETTEXT_DOMAIN)
+        self.xml.add_objects_from_file(
+            get_resource("rc", "keepnote.glade"),
+            ["image_resize_dialog",
+             "adjustment_size_height_scale",
+             "adjustment_size_width_scale"])
+        self.dialog = self.xml.get_object("image_resize_dialog")
         self.dialog.set_transient_for(self.main_window)
         self.dialog.connect("response", lambda d, r: self.on_response(r))
 
@@ -86,13 +94,13 @@ class ImageResizeDialog (object):
         self.owidth, self.oheight = image.get_original_size()
 
         # get widgets
-        self.width_entry = self.xml.get_widget("width_entry")
-        self.height_entry = self.xml.get_widget("height_entry")
-        self.size_width_scale = self.xml.get_widget("size_width_scale")
-        self.size_height_scale = self.xml.get_widget("size_height_scale")
-        self.aspect_check = self.xml.get_widget("aspect_check")
-        self.snap_check = self.xml.get_widget("img_snap_check")
-        self.snap_entry = self.xml.get_widget("img_snap_amount_entry")
+        self.width_entry = self.xml.get_object("width_entry")
+        self.height_entry = self.xml.get_object("height_entry")
+        self.size_width_scale = self.xml.get_object("size_width_scale")
+        self.size_height_scale = self.xml.get_object("size_height_scale")
+        self.aspect_check = self.xml.get_object("aspect_check")
+        self.snap_check = self.xml.get_object("img_snap_check")
+        self.snap_entry = self.xml.get_object("img_snap_amount_entry")
 
         # populate info
         self.width_entry.set_text(str(width))
@@ -103,13 +111,20 @@ class ImageResizeDialog (object):
         self.snap_entry.set_text(str(self.snap_size))
 
         # callback
-        self.xml.signal_autoconnect({
+        self.xml.connect_signals({
             "on_width_entry_changed":
-            lambda w: self.on_size_changed("width"),
+                lambda w: self.on_size_changed("width"),
             "on_height_entry_changed":
-            lambda w: self.on_size_changed("height")})
-
-        self.xml.signal_autoconnect(self)
+                lambda w: self.on_size_changed("height"),
+            "on_size_height_scale_value_changed":
+                self.on_size_height_scale_value_changed,
+            "on_size_width_scale_value_changed":
+                self.on_size_width_scale_value_changed,
+            "on_img_snap_check_toggled":
+                self.on_img_snap_check_toggled,
+            "on_aspect_check_toggled":
+                self.on_aspect_check_toggled,
+        })
 
     def get_size(self):
         """Returns the current size setting of the dialog"""
@@ -130,7 +145,7 @@ class ImageResizeDialog (object):
 
     def on_response(self, response):
         """Callback for a response button in dialog"""
-        if response == gtk.RESPONSE_OK:
+        if response == Gtk.ResponseType.OK:
             width, height = self.get_size()
 
             p = self.app_pref.get("editors", "general")
@@ -144,16 +159,16 @@ class ImageResizeDialog (object):
                 self.main_window.error(
                     "Must specify positive integers for image size")
 
-        elif response == gtk.RESPONSE_CANCEL:
+        elif response == Gtk.ResponseType.CANCEL:
             self.dialog.destroy()
 
-        elif response == gtk.RESPONSE_APPLY:
+        elif response == Gtk.ResponseType.APPLY:
             width, height = self.get_size()
 
             if width is not None:
                 self.image.scale(width, height)
 
-        elif response == gtk.RESPONSE_REJECT:
+        elif response == Gtk.ResponseType.REJECT:
             # restore default image size
             width, height = self.image.get_original_size()
             self.width_entry.set_text(str(width))

@@ -1,24 +1,28 @@
-# Distributed under the terms of the GNU General Public License v2
+# Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar <jackchahar59@gmail.com> (December 2026),
+# based on original KeepNote.
+# Distributed under the terms of the GNU General Public License v2 or later (GPL-2+)
 # $Header: $
-EAPI=3
+EAPI=8
 
-PYTHON_DEPEND="2:2.5"
-PYTHON_USE_WITH="sqlite"
-inherit distutils python 
+PYTHON_COMPAT=( python3_{10..13} )
+DISTUTILS_USE_PEP517=setuptools
+inherit distutils-r1
 
+DESCRIPTION="Cross-platform note-taking application (Python 3 / GTK 3 edition)"
+HOMEPAGE="mailto:jackchahar59@gmail.com"
+SRC_URI="${P}.tar.gz"
 
-DESCRIPTION="a note taking application"
-HOMEPAGE="http://keepnote.org/"
-SRC_URI="http://keepnote.org/download-test/${P}.tar.gz"
-
-LICENSE="GPL-2"
-KEYWORDS="amd64 ~ppc64 ~sparc x86 ppc"
+LICENSE="GPL-2+"
+KEYWORDS="amd64 ~arm64 x86"
 SLOT="0"
 IUSE="spell"
 
-DEPEND=">=dev-python/pygtk-2.12.0
-       spell? ( >=app-text/gtkspell-2.0.11-r1 )"
+RDEPEND="
+	dev-python/pygobject[${PYTHON_USEDEP}]
+	dev-python/pycairo[${PYTHON_USEDEP}]
+	x11-libs/gtk+:3
+	spell? ( app-text/gtkspell:3 )
+"
+DEPEND="${RDEPEND}"
 
-RDEPEND="${DEPEND}"
-
-DOCS="CHANGES README"
+DOCS=( README.md CHANGES NOTICE )

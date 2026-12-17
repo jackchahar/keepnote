@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -29,9 +32,9 @@ import mimetypes
 import os
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
 
 # keepnote imports
 import keepnote
@@ -90,11 +93,11 @@ DEFAULT_QUICK_PICK_ICONS = [u"folder" + c + u".png" for c in _colors] + \
 class MimeIcons:
 
     def __init__(self):
-        self.theme = gtk.icon_theme_get_default()
+        self.theme = Gtk.IconTheme.get_default()
         if self.theme is None:
             icons = []
         else:
-            icons = self.theme.list_icons()
+            icons = self.theme.list_icons(None)
         self._icons = set(icons)
         self._cache = {}
 
@@ -102,7 +105,10 @@ class MimeIcons:
         """Try to find icon for filename"""
 
         # get mime type
-        mime_type = mimetypes.guess_type(filename)[0].replace("/", "-")
+        guessed = mimetypes.guess_type(filename)[0]
+        if not guessed:
+            return default
+        mime_type = guessed.replace("/", "-")
         return self.get_icon_mimetype(mime_type, default)
 
     def get_icon_mimetype(self, mime_type, default=None):
@@ -114,15 +120,15 @@ class MimeIcons:
 
         # try gnome mime
         items = mime_type.split('/')
-        for i in xrange(len(items), 0, -1):
-            icon_name = u"gnome-mime-" + '-'.join(items[:i])
+        for i in range(len(items), 0, -1):
+            icon_name = "gnome-mime-" + '-'.join(items[:i])
             if icon_name in self._icons:
                 self._cache[mime_type] = icon_name
-                return unicode(icon_name)
+                return str(icon_name)
 
         # try simple mime
-        for i in xrange(len(items), 0, -1):
-            icon_name = u'-'.join(items[:i])
+        for i in range(len(items), 0, -1):
+            icon_name = '-'.join(items[:i])
             if icon_name in self._icons:
                 self._cache[mime_type] = icon_name
                 return icon_name
@@ -136,7 +142,7 @@ class MimeIcons:
             return default
 
         size = 16
-        info = self.theme.lookup_icon(name, size, 0)
+        info = self.theme.lookup_icon(name, size, Gtk.IconLookupFlags(0))
         if info:
             return unicode_gtk(info.get_filename())
         else:

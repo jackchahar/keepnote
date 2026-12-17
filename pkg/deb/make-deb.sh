@@ -1,82 +1,60 @@
-# Make debian packages for Keepnote
+#!/bin/bash
+# Build a Debian/Ubuntu .deb package for KeepNote (Python 3 / GTK 3)
+set -euo pipefail
 
-if [ $# -lt 1 ]; then
-    echo "NEED TO GIVE VERSION NUMBER"
-    exit 1
-fi
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# configure
-export DEBFULLNAME="Matt Rasmussen"
-export DEBEMAIL="rasmus@alum.mit.edu"
-PKG_NAME=keepnote
-PKG_VERSION="$1"
-
-
-#=============================================================================
-# variables
-
-PKG_TAR=../../dist/${PKG_NAME}-${PKG_VERSION}.tar.gz
-PKG_ORIG=${PKG_NAME}-${PKG_VERSION}.orig.tar.gz
-PKG_DIR=${PKG_NAME}-${PKG_VERSION}
-DATE=$(date -R)
-
-
-# move into the directory of this script
-cd $(dirname $0)
-
-#=============================================================================
-# other arguments
-
-if [ $# -gt 1 ]; then
-
-    if [ x"$2" == x"save_changelog" ]; then
-	# save the last changelog for future releases
-	cp $PKG_DIR/debian/changelog debian/changelog
-	exit
-    fi
-
-    CHANGELOG_MSG="$2"
+if [ $# -ge 1 ]; then
+    PKG_VERSION="$1"
 else
-    CHANGELOG_MSG="Debian release of keepnote-${PKG_VERSION}"
+    PKG_VERSION="$(python3 -c 'import sys; sys.path.insert(0, "'"$ROOT_DIR"'"); import keepnote; print(keepnote.PROGRAM_VERSION_TEXT)')"
 fi
 
+export DEBFULLNAME="${DEBFULLNAME:-Jack Chahar}"
+export DEBEMAIL="${DEBEMAIL:-jackchahar59@gmail.com}"
+PKG_NAME="keepnote"
+CHANGELOG_MSG="${2:-KeepNote ${PKG_VERSION} (Python 3 / GTK 3 edition, December 2026)}"
+DATE="$(date -R)"
 
-#=============================================================================
-# process
+BUILD_ROOT="$SCRIPT_DIR/build"
+STAGE_DIR="$BUILD_ROOT/${PKG_NAME}-${PKG_VERSION}"
+OUT_DIR="$ROOT_DIR/dist"
 
-# move source here
-rm -rf $PKG_DIR
-cp $PKG_TAR $PKG_ORIG
-tar zxvf $PKG_ORIG
+rm -rf "$BUILD_ROOT"
+mkdir -p "$STAGE_DIR" "$OUT_DIR"
 
-# copy in debian files
-cp -r debian $PKG_DIR
+# Copy clean source tree into staging directory
+tar -C "$ROOT_DIR" \
+    --exclude='.git' \
+    --exclude='dist' \
+    --exclude='build' \
+    --exclude='pkg/deb/build' \
+    --exclude='__pycache__' \
+    --exclude='*.pyc' \
+    -cf - . | tar -C "$STAGE_DIR" -xf -
 
-# prepend changelog
-cat > $PKG_DIR/debian/changelog <<EOF
+cp -r "$SCRIPT_DIR/debian" "$STAGE_DIR/debian"
+
+# Generate debian/changelog
+{
+    cat <<EOF
 ${PKG_NAME} (${PKG_VERSION}-1) unstable; urgency=low
 
   * ${CHANGELOG_MSG}
 
  -- ${DEBFULLNAME} <${DEBEMAIL}>  ${DATE}
+
 EOF
-cat debian/changelog >> $PKG_DIR/debian/changelog
+    if [ -s "$SCRIPT_DIR/debian/changelog" ]; then
+        cat "$SCRIPT_DIR/debian/changelog"
+    fi
+} > "$STAGE_DIR/debian/changelog"
 
+cd "$STAGE_DIR"
+dpkg-buildpackage -us -uc -b
 
-# make package
-cd $PKG_DIR 
-fakeroot make -f debian/rules binary
+cp -f "$BUILD_ROOT"/${PKG_NAME}_${PKG_VERSION}-1_all.deb "$OUT_DIR/"
+cp -f "$BUILD_ROOT"/${PKG_NAME}_${PKG_VERSION}-1_all.deb "$SCRIPT_DIR/"
 
-
-#=============================================================================
-# make initial debian files
-
-# OLD CODE
-cat > /dev/null <<EOF
-cd ${PKG_NAME}-${PKG_VERSION}
-dh_make -c gpl -s -b
-rm debian/*.ex debian/*.EX
-rm debian/README.Debian
-rm debian/dirs
-#dch -e
-EOF
+echo "Built: $OUT_DIR/${PKG_NAME}_${PKG_VERSION}-1_all.deb"

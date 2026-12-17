@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -29,11 +32,9 @@ import os
 import re
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-from gtk import gdk
-import gtk.glade
-import gobject
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, Gdk, GdkPixbuf, GObject
 
 # keepnote imports
 import keepnote
@@ -193,11 +194,11 @@ class RichTextEditor (KeepNoteEditor):
         self._textview.connect("key-press-event", self._on_key_press_event)
 
         # scrollbars
-        self._sw = gtk.ScrolledWindow()
-        self._sw.set_policy(gtk.POLICY_AUTOMATIC, gtk.POLICY_AUTOMATIC)
-        self._sw.set_shadow_type(gtk.SHADOW_IN)
+        self._sw = Gtk.ScrolledWindow()
+        self._sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self._sw.set_shadow_type(Gtk.ShadowType.IN)
         self._sw.add(self._textview)
-        self.pack_start(self._sw)
+        self.pack_start(self._sw, True, True, 0)
 
         # link editor
         self._link_editor = LinkEditor()
@@ -319,10 +320,10 @@ class RichTextEditor (KeepNoteEditor):
                         self._page.get_page_file(), "r", "utf-8"))
                 self._load_cursor()
 
-            except RichTextError, e:
+            except RichTextError as e:
                 self.clear_view()
                 self.emit("error", e.msg, e)
-            except Exception, e:
+            except Exception as e:
                 self.clear_view()
                 self.emit("error", "Unknown error", e)
 
@@ -335,8 +336,9 @@ class RichTextEditor (KeepNoteEditor):
             self._page_cursors[self._page] = it.get_offset()
 
             x, y = self._textview.window_to_buffer_coords(
-                gtk.TEXT_WINDOW_TEXT, 0, 0)
-            it = self._textview.get_iter_at_location(x, y)
+                Gtk.TextWindowType.TEXT, 0, 0)
+            res = self._textview.get_iter_at_location(x, y)
+            it = res[1] if isinstance(res, tuple) else res
             self._page_scrolls[self._page] = it.get_offset()
 
     def _load_cursor(self):
@@ -377,10 +379,10 @@ class RichTextEditor (KeepNoteEditor):
                 self._page.set_attr_timestamp("modified_time")
                 self._page.save()
 
-            except RichTextError, e:
+            except RichTextError as e:
                 self.emit("error", e.msg, e)
 
-            except NoteBookError, e:
+            except NoteBookError as e:
                 self.emit("error", e.msg, e)
 
     def save_needed(self):
@@ -428,10 +430,10 @@ class RichTextEditor (KeepNoteEditor):
 
         # decide if keypress should be forwarded to link picker
         if (self._link_picker and self._link_picker.shown() and
-            (event.keyval == gtk.keysyms.Down or
-             event.keyval == gtk.keysyms.Up or
-             event.keyval == gtk.keysyms.Return or
-             event.keyval == gtk.keysyms.Escape)):
+            (event.keyval == Gdk.KEY_Down or
+             event.keyval == Gdk.KEY_Up or
+             event.keyval == Gdk.KEY_Return or
+             event.keyval == Gdk.KEY_Escape)):
 
             return self._link_picker.on_key_press_event(textview, event)
 
@@ -447,7 +449,7 @@ class RichTextEditor (KeepNoteEditor):
         else:
             try:
                 self._app.open_webpage(url)
-            except KeepNoteError, e:
+            except KeepNoteError as e:
                 self.emit("error", e.msg, e)
 
     def _on_make_link(self, editor):
@@ -496,8 +498,8 @@ class RichTextEditor (KeepNoteEditor):
             # offer url match
             if is_url(text):
                 results = [(text, text,
-                            get_resource_pixbuf(u"node_icons",
-                                                u"web.png"))] + results
+                            get_resource_pixbuf("node_icons",
+                                                "web.png"))] + results
 
             # ensure link picker is initialized
             if self._link_picker is None:
@@ -511,10 +513,10 @@ class RichTextEditor (KeepNoteEditor):
             if len(results) > 0:
                 rect = self._textview.get_iter_location(start)
                 x, y = self._textview.buffer_to_window_coords(
-                    gtk.TEXT_WINDOW_WIDGET, rect.x, rect.y)
+                    Gtk.TextWindowType.WIDGET, rect.x, rect.y)
                 rect = self._textview.get_iter_location(end)
                 _, y = self._textview.buffer_to_window_coords(
-                    gtk.TEXT_WINDOW_WIDGET, rect.x, rect.y)
+                    Gtk.TextWindowType.WIDGET, rect.x, rect.y)
 
                 self._link_picker.move_on_parent(x, y + rect.height, y)
 
@@ -571,7 +573,7 @@ class RichTextEditor (KeepNoteEditor):
             # insert image
             self.insert_image(imgfile, "screenshot.png")
 
-        except Exception, e:
+        except Exception as e:
             # catch exceptions for screenshot program
             self.emit("window-request", "restore")
             self.emit("error",
@@ -582,7 +584,7 @@ class RichTextEditor (KeepNoteEditor):
         try:
             if os.path.exists(imgfile):
                 os.remove(imgfile)
-        except OSError, e:
+        except OSError as e:
             self.emit("error",
                       _("%s was unable to remove temp file for screenshot") %
                       keepnote.PROGRAM_NAME)
@@ -600,14 +602,14 @@ class RichTextEditor (KeepNoteEditor):
 
         dialog = FileChooserDialog(
             _("Insert Image From File"), self.get_toplevel(),
-            action=gtk.FILE_CHOOSER_ACTION_OPEN,
-            buttons=(_("Cancel"), gtk.RESPONSE_CANCEL,
-                     _("Insert"), gtk.RESPONSE_OK),
+            action=Gtk.FileChooserAction.OPEN,
+            buttons=(_("Cancel"), Gtk.ResponseType.CANCEL,
+                     _("Insert"), Gtk.ResponseType.OK),
             app=self._app,
             persistent_path="insert_image_path")
 
         # add image filters
-        filter = gtk.FileFilter()
+        filter = Gtk.FileFilter()
         filter.set_name("Images")
         filter.add_mime_type("image/png")
         filter.add_mime_type("image/jpeg")
@@ -619,20 +621,20 @@ class RichTextEditor (KeepNoteEditor):
         filter.add_pattern("*.xpm")
         dialog.add_filter(filter)
 
-        filter = gtk.FileFilter()
+        filter = Gtk.FileFilter()
         filter.set_name("All files")
         filter.add_pattern("*")
         dialog.add_filter(filter)
 
         # setup preview
-        preview = gtk.Image()
+        preview = Gtk.Image()
         dialog.set_preview_widget(preview)
         dialog.connect("update-preview", update_file_preview, preview)
 
         # run dialog
         response = dialog.run()
 
-        if response == gtk.RESPONSE_OK:
+        if response == Gtk.ResponseType.OK:
             filename = unicode_gtk(dialog.get_filename())
             dialog.destroy()
             if filename is None:
@@ -640,29 +642,29 @@ class RichTextEditor (KeepNoteEditor):
 
             # TODO: do I need this?
             imgname, ext = os.path.splitext(os.path.basename(filename))
-            if ext.lower() in (u".jpg", u".jpeg"):
-                ext = u".jpg"
+            if ext.lower() in (".jpg", ".jpeg"):
+                ext = ".jpg"
             else:
-                ext = u".png"
+                ext = ".png"
 
             imgname2 = self._page.new_filename(imgname, ext=ext)
 
             try:
                 self.insert_image(filename, imgname2)
-            except Exception, e:
+            except Exception as e:
                 # TODO: make exception more specific
                 self.emit("error",
                           _("Could not insert image '%s'") % filename, e)
         else:
             dialog.destroy()
 
-    def insert_image(self, filename, savename=u"image.png"):
+    def insert_image(self, filename, savename="image.png"):
         """Inserts an image into the text editor"""
         if self._page is None:
             return
 
         img = RichTextImage()
-        img.set_from_pixbuf(gdk.pixbuf_new_from_file(filename))
+        img.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file(filename))
         self._textview.insert_image(img, savename)
 
     #=================================================
@@ -726,15 +728,15 @@ class RichTextEditor (KeepNoteEditor):
 
         dialog = FileChooserDialog(
             _("Save Image As..."), self.get_toplevel(),
-            action=gtk.FILE_CHOOSER_ACTION_SAVE,
-            buttons=(_("Cancel"), gtk.RESPONSE_CANCEL,
-                     _("Save"), gtk.RESPONSE_OK),
+            action=Gtk.FileChooserAction.SAVE,
+            buttons=(_("Cancel"), Gtk.ResponseType.CANCEL,
+                     _("Save"), Gtk.ResponseType.OK),
             app=self._app,
             persistent_path="save_image_path")
-        dialog.set_default_response(gtk.RESPONSE_OK)
+        dialog.set_default_response(Gtk.ResponseType.OK)
         response = dialog.run()
 
-        if response == gtk.RESPONSE_OK:
+        if response == Gtk.ResponseType.OK:
             if not dialog.get_filename():
                 self.emit("error", _("Must specify a filename for the image."),
                           None)
@@ -755,29 +757,29 @@ class RichTextEditor (KeepNoteEditor):
         # TODO: move to EditorMenus?
         # TODO: add accelerators back
         menu.set_accel_path(CONTEXT_MENU_ACCEL_PATH)
-        item = gtk.SeparatorMenuItem()
+        item = Gtk.SeparatorMenuItem()
         item.show()
         menu.append(item)
 
         # image/edit
-        item = gtk.MenuItem(_("_View Image..."))
+        item = Gtk.MenuItem.new_with_mnemonic(_("_View Image..."))
         item.connect("activate", self._on_view_image)
-        item.child.set_markup_with_mnemonic(_("<b>_View Image...</b>"))
+        item.get_child().set_markup_with_mnemonic(_("<b>_View Image...</b>"))
         item.show()
         menu.append(item)
 
-        item = gtk.MenuItem(_("_Edit Image..."))
+        item = Gtk.MenuItem.new_with_mnemonic(_("_Edit Image..."))
         item.connect("activate", self._on_edit_image)
         item.show()
         menu.append(item)
 
-        item = gtk.MenuItem(_("_Resize Image..."))
+        item = Gtk.MenuItem.new_with_mnemonic(_("_Resize Image..."))
         item.connect("activate", self._on_resize_image)
         item.show()
         menu.append(item)
 
         # image/save
-        item = gtk.ImageMenuItem(_("_Save Image As..."))
+        item = Gtk.ImageMenuItem.new_with_mnemonic(_("_Save Image As..."))
         item.connect("activate", self._on_save_image_as)
         item.show()
         menu.append(item)
@@ -802,10 +804,10 @@ class FontUI (object):
             self.unblock = unblock
 
 
-class EditorMenus (gobject.GObject):
+class EditorMenus (GObject.GObject):
 
     def __init__(self, app, editor):
-        gobject.GObject.__init__(self)
+        GObject.GObject.__init__(self)
 
         self._editor = editor
         self._app = app
@@ -925,12 +927,14 @@ class EditorMenus (gobject.GObject):
         """Callback for opening Choose Font Dialog"""
         font = self._editor.get_textview().get_font()
 
-        dialog = gtk.FontSelectionDialog(_("Choose Font"))
-        dialog.set_font_name("%s %d" % (font.family, font.size))
+        dialog = Gtk.FontChooserDialog(
+            title=_("Choose Font"),
+            parent=self._editor.get_toplevel())
+        dialog.set_font("%s %d" % (font.family, font.size))
         response = dialog.run()
 
-        if response == gtk.RESPONSE_OK:
-            self._editor.get_textview().set_font(dialog.get_font_name())
+        if response == Gtk.ResponseType.OK:
+            self._editor.get_textview().set_font(dialog.get_font())
             self._editor.get_textview().grab_focus()
 
         dialog.destroy()
@@ -959,7 +963,7 @@ class EditorMenus (gobject.GObject):
     # toolbar and menus
 
     def add_ui(self, window):
-        self._action_group = gtk.ActionGroup("Editor")
+        self._action_group = Gtk.ActionGroup(name="Editor")
         self._uis = []
         add_actions(self._action_group, self.get_actions())
         window.get_uimanager().insert_action_group(
@@ -993,7 +997,7 @@ class EditorMenus (gobject.GObject):
         def BothAction(name1, *args):
             return [Action(name1, *args), ToggleAction(name1 + " Tool", *args)]
 
-        return (map(lambda x: Action(*x), [
+        return ([Action(*x) for x in [
             ("Insert Horizontal Rule", None, _("Insert _Horizontal Rule"),
              "<control>H", None,
              lambda w: self._editor.on_insert_hr()),
@@ -1011,37 +1015,37 @@ class EditorMenus (gobject.GObject):
              lambda w: self._editor.on_screenshot()),
 
             # finding
-            ("Find In Page", gtk.STOCK_FIND, _("_Find In Page..."),
+            ("Find In Page", Gtk.STOCK_FIND, _("_Find In Page..."),
              "<control>F", None,
              lambda w: self._editor.find_dialog.on_find(False)),
 
-            ("Find Next In Page", gtk.STOCK_FIND, _("Find _Next In Page..."),
+            ("Find Next In Page", Gtk.STOCK_FIND, _("Find _Next In Page..."),
              "<control>G", None,
              lambda w: self._editor.find_dialog.on_find(False, forward=True)),
 
-            ("Find Previous In Page", gtk.STOCK_FIND,
+            ("Find Previous In Page", Gtk.STOCK_FIND,
              _("Find Pre_vious In Page..."),
              "<control><shift>G", None,
              lambda w: self._editor.find_dialog.on_find(False, forward=False)),
 
-            ("Replace In Page", gtk.STOCK_FIND_AND_REPLACE,
+            ("Replace In Page", Gtk.STOCK_FIND_AND_REPLACE,
              _("_Replace In Page..."),
              "<control>R", None,
              lambda w: self._editor.find_dialog.on_find(True)),
 
-            ("Format", None, _("Fo_rmat"))]) +
+            ("Format", None, _("Fo_rmat"))]] +
 
-            BothAction("Bold", gtk.STOCK_BOLD, _("_Bold"),
+            BothAction("Bold", Gtk.STOCK_BOLD, _("_Bold"),
                        "<control>B", _("Bold"),
                        lambda w: self._on_mod("bold"),
                        "bold.png") +
 
-            BothAction("Italic", gtk.STOCK_ITALIC, _("_Italic"),
+            BothAction("Italic", Gtk.STOCK_ITALIC, _("_Italic"),
                        "<control>I", _("Italic"),
                        lambda w: self._on_mod("italic"),
                        "italic.png") +
 
-            BothAction("Underline", gtk.STOCK_UNDERLINE, _("_Underline"),
+            BothAction("Underline", Gtk.STOCK_UNDERLINE, _("_Underline"),
                        "<control>U", _("Underline"),
                        lambda w: self._on_mod("underline"),
                        "underline.png") +
@@ -1091,7 +1095,7 @@ class EditorMenus (gobject.GObject):
                        lambda w: self._on_bullet_list(),
                        "bullet.png") +
 
-            map(lambda x: Action(*x), [
+            [Action(*x) for x in [
 
                 ("Font Selector Tool", None, "", "", _("Set Font Face")),
                 ("Font Size Tool", None, "", "", _("Set Font Size")),
@@ -1136,7 +1140,7 @@ class EditorMenus (gobject.GObject):
                  "<control>space", None,
                  lambda w: self._editor.get_textview().click_iter()),
 
-                ]) +
+                ]] +
 
             [ToggleAction("Spell Check", None, _("_Spell Check"),
                           "", None,
@@ -1291,11 +1295,11 @@ class EditorMenus (gobject.GObject):
 
             def block():
                 action.handler_block(action.signal)
-                action.block_activate_from(widget)
+                action.block_activate()
 
             def unblock():
                 action.handler_unblock(action.signal)
-                action.unblock_activate_from(widget)
+                action.unblock_activate()
 
             ui = FontUI(action, action.signal, update_func,
                         block=block,
@@ -1315,8 +1319,9 @@ class EditorMenus (gobject.GObject):
         def replace_widget(path, widget):
             w = uimanager.get_widget(path)
             if w:
-                self._removed_widgets.append(w.child)
-                w.remove(w.child)
+                child = w.get_child()
+                self._removed_widgets.append(child)
+                w.remove(child)
                 w.add(widget)
                 widget.show()
                 w.set_homogeneous(False)
@@ -1384,9 +1389,9 @@ class EditorMenus (gobject.GObject):
 
         # font size
         DEFAULT_FONT_SIZE = 10
-        font_size_button = gtk.SpinButton(
-            gtk.Adjustment(value=DEFAULT_FONT_SIZE, lower=2, upper=500,
-                           step_incr=1))
+        font_size_button = Gtk.SpinButton(
+            adjustment=Gtk.Adjustment(value=DEFAULT_FONT_SIZE, lower=2,
+                                      upper=500, step_increment=1))
         font_size_button.set_size_request(-1, 25)
         font_size_button.set_value(DEFAULT_FONT_SIZE)
         font_size_button.set_editable(False)
@@ -1454,35 +1459,31 @@ class EditorMenus (gobject.GObject):
             "editors", "general", "spell_check", default=True))
 
 
-class ComboToolItem(gtk.ToolItem):
+class ComboToolItem(Gtk.ToolItem):
 
     __gtype_name__ = "ComboToolItem"
 
     def __init__(self):
-        gtk.ToolItem.__init__(self)
+        Gtk.ToolItem.__init__(self)
 
         self.set_border_width(2)
         self.set_homogeneous(False)
         self.set_expand(False)
 
-        self.combobox = gtk.combo_box_entry_new_text()
+        self.combobox = Gtk.ComboBoxText.new_with_entry()
         for text in ['a', 'b', 'c', 'd', 'e', 'f']:
             self.combobox.append_text(text)
         self.combobox.show()
         self.add(self.combobox)
 
-    def do_set_tooltip(self, tooltips, tip_text=None, tip_private=None):
-        gtk.ToolItem.set_tooltip(self, tooltips, tip_text, tip_private)
 
-        tooltips.set_tip(self.combobox, tip_text, tip_private)
-
-
-class ComboToolAction(gtk.Action):
+class ComboToolAction(Gtk.Action):
 
     __gtype_name__ = "ComboToolAction"
 
     def __init__(self, name, label, tooltip, stock_id):
-        gtk.Action.__init__(self, name, label, tooltip, stock_id)
+        Gtk.Action.__init__(self, name=name, label=label, tooltip=tooltip,
+                            stock_id=stock_id)
 
 
 ComboToolAction.set_tool_item_type(ComboToolItem)

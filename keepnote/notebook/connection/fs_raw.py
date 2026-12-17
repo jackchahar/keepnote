@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -79,7 +82,7 @@ class NodeFSSimple(object):
     VALID_REGEX = re.compile(r'^[a-z0-9_\-., "\']+$')
 
     def __init__(self, rootpath):
-        self._rootpath = unicode(rootpath)
+        self._rootpath = str(rootpath)
         self._fansize = 2
 
     def _is_valid(self, nodeid):
@@ -251,7 +254,7 @@ class NodeFS(NodeFSStandard):
         # Determine alternate nodeid for this nonstandard nodeid.
         alt_nodeid = self._index.get(nodeid, None)
         if not alt_nodeid:
-            alt_nodeid = unicode(uuid.uuid4())
+            alt_nodeid = str(uuid.uuid4())
             self._index[nodeid] = alt_nodeid
             self._index_alt[alt_nodeid] = nodeid
             self._index.commit()

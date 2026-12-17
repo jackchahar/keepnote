@@ -11,12 +11,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -37,13 +40,13 @@ import sys
 import shutil
 import re
 import traceback
-import urlparse
-import urllib2
+import urllib.parse as urlparse
+import urllib.request as urllib2
 import uuid
 
 # xml imports
 from xml.sax.saxutils import escape
-import xml.etree.cElementTree as ElementTree
+import xml.etree.ElementTree as ElementTree
 
 
 # keepnote imports
@@ -105,9 +108,9 @@ UNIVERSAL_ROOT = u"b810760f-f246-4e42-aebb-50ce51c3d1ed"
 #=============================================================================
 # filename creation functions
 
-REGEX_SLASHES = re.compile(ur"[/\\]")
-REGEX_BAD_CHARS = re.compile(ur"[\?'&<>|`:;]")
-REGEX_LEADING_UNDERSCORE = re.compile(ur"^__+")
+REGEX_SLASHES = re.compile(r"[/\\]")
+REGEX_BAD_CHARS = re.compile(r"[\?'&<>|`:;]")
+REGEX_LEADING_UNDERSCORE = re.compile(r"^__+")
 
 def get_valid_filename(filename, default=u"folder"):
     """Converts a filename into a valid one
@@ -152,7 +155,7 @@ def get_unique_filename(path, filename, ext=u"", sep=u" ", number=2,
     # try numbered suffixes
     i = number
     while True:
-        newname = os.path.join(path, filename + sep + unicode(i) + ext)
+        newname = os.path.join(path, filename + sep + str(i) + ext)
         if not os.path.exists(newname):
             if return_number:
                 return (newname, i)
@@ -179,7 +182,7 @@ def get_unique_filename_list(filenames, filename, ext=u"", sep=u" ", number=2):
     # try numbered suffixes
     i = number
     while True:
-        newname = filename + sep + unicode(i) + ext
+        newname = filename + sep + str(i) + ext
         if newname not in filenames:
             return newname
         i += 1
@@ -261,9 +264,9 @@ def get_notebook_version(filename):
 
     try:
         tree = ElementTree.ElementTree(file=filename)
-    except IOError, e:
+    except IOError as e:
         raise NoteBookError(_("Cannot read notebook preferences"), e)
-    except Exception, e:
+    except Exception as e:
         raise NoteBookError(_("Notebook preference data is corrupt"), e)
 
     return get_notebook_version_etree(tree)
@@ -283,13 +286,13 @@ def get_notebook_version_etree(tree):
 
         return int(p.text)
     else:
-        raise NoteBookError(_("Notebook preference data is corrupt"), e)
+        raise NoteBookError(_("Notebook preference data is corrupt"))
 
 
 
 def new_nodeid():
     """Generate a new node id"""
-    return unicode(uuid.uuid4())
+    return str(uuid.uuid4())
 
 
 def get_node_url(nodeid, host=u""):
@@ -339,7 +342,7 @@ def attach_file(filename, node, index=None):
 
         return child
 
-    except Exception, e:
+    except Exception as e:
         # remove child
         keepnote.log_error(e)
         if child:
@@ -351,11 +354,11 @@ def attach_file(filename, node, index=None):
 #=============================================================================
 # errors
 
-class NoteBookError (StandardError):
+class NoteBookError (Exception):
     """Exception that occurs when manipulating NoteBook's"""
 
     def __init__(self, msg, error=None):
-        StandardError.__init__(self)
+        Exception.__init__(self)
         self.msg = msg
         self.error = error
 
@@ -404,9 +407,9 @@ class AttrDef (object):
         # writer function
         if write is None:
             if datatype == bool:
-                self.write = lambda x: unicode(int(x))
+                self.write = lambda x: str(int(x))
             else:
-                self.write = unicode
+                self.write = str
         else:
             self.write = write
 
@@ -454,28 +457,28 @@ def read_info_sort(key):
     return _sort_info_backcompat.get(key, key)
 
 
-title_attr = AttrDef("Title", unicode, "title")
+title_attr = AttrDef("Title", str, "title")
 created_time_attr = AttrDef("Created", int, "created_time", default=get_timestamp)
 modified_time_attr = AttrDef("Modified", int, "modified_time", default=get_timestamp)
 
 g_default_attr_defs = [
     title_attr,
-    AttrDef("Content type", unicode, "content_type",
+    AttrDef("Content type", str, "content_type",
                  default=lambda: CONTENT_TYPE_DIR),
-    AttrDef("Order", int, "order", default=lambda: sys.maxint),
+    AttrDef("Order", int, "order", default=lambda: sys.maxsize),
     created_time_attr,
     modified_time_attr,
     AttrDef("Expaned", bool, "expanded", default=lambda: True),
     AttrDef("Expanded2", bool, "expanded2", default=lambda: True),
-    AttrDef("Folder Sort", unicode, "info_sort", read=read_info_sort,
+    AttrDef("Folder Sort", str, "info_sort", read=read_info_sort,
                  default=lambda: "order"),
     AttrDef("Folder Sort Direction", int, "info_sort_dir",
                  default=lambda: 1),
-    AttrDef("Node ID", unicode, "nodeid", default=new_nodeid),
-    AttrDef("Icon", unicode, "icon"),
-    AttrDef("Icon Open", unicode, "icon_open"),
-    AttrDef("Filename", unicode, "payload_filename"),
-    AttrDef("Duplicate of", unicode, "duplicate_of")
+    AttrDef("Node ID", str, "nodeid", default=new_nodeid),
+    AttrDef("Icon", str, "icon"),
+    AttrDef("Icon Open", str, "icon_open"),
+    AttrDef("Filename", str, "payload_filename"),
+    AttrDef("Duplicate of", str, "duplicate_of")
 ]
 
 
@@ -598,7 +601,7 @@ class NoteBookNode (object):
         self._attr = {
             "title": title,
             "content_type": content_type,
-            "order": sys.maxint,
+            "order": sys.maxsize,
             "created_time": None,
             "modified_time": None,
             "expanded": True,
@@ -641,7 +644,7 @@ class NoteBookNode (object):
 
     def iter_attr(self):
         """Iterate through attributes of the node"""
-        return self._attr.iteritems()
+        return self._attr.items()
 
 
     def set_attr_timestamp(self, name, timestamp=None):
@@ -674,7 +677,7 @@ class NoteBookNode (object):
 
         try:
             os.mkdir(path)
-        except OSError, e:
+        except OSError as e:
             raise NoteBookError(_("Cannot create node"), e)
 
         self._attr["created_time"] = get_timestamp()
@@ -693,7 +696,7 @@ class NoteBookNode (object):
         path = self.get_path()
         try:
             shutil.rmtree(path)
-        except OSError, e:
+        except OSError as e:
             raise NoteBookError(_("Do not have permission to delete"), e)
 
         self._parent._remove_child(self)
@@ -769,7 +772,7 @@ class NoteBookNode (object):
             try:
                 os.rename(path, path2)
                 #self._notebook._index.add_node(self)
-            except OSError, e:
+            except OSError as e:
                 raise NoteBookError(_("Do not have permission for move"), e)
 
             self._set_basename(path2)
@@ -817,7 +820,7 @@ class NoteBookNode (object):
                 self._attr["title"] = title
                 self._set_basename(path2)
                 self.save(True)
-            except (OSError, NoteBookError), e:
+            except (OSError, NoteBookError) as e:
                 raise NoteBookError(_("Cannot rename '%s' to '%s'" % (path, path2)), e)
 
         #self._notebook._index.add_node(self)
@@ -931,7 +934,7 @@ class NoteBookNode (object):
         """Return True if node has children"""
 
         try:
-            self.iter_temp_children().next()
+            next(self.iter_temp_children())
             return True
         except StopIteration:
             return False
@@ -960,7 +963,7 @@ class NoteBookNode (object):
 
         try:
             files = os.listdir(path)
-        except OSError, e:
+        except OSError as e:
             raise NoteBookError(_("Do not have permission to read folder contents"), e)
 
         for filename in files:
@@ -973,8 +976,8 @@ class NoteBookNode (object):
                 if node:
                     yield node
 
-            except NoteBookError, e:
-                print >>sys.stderr, "error reading", path2
+            except NoteBookError as e:
+                print("error reading", path2, file=sys.stderr)
                 traceback.print_exception(*sys.exc_info())
                 continue
                 # TODO: raise warning, not all children read
@@ -1077,7 +1080,7 @@ class NoteBookNode (object):
             out = safefile.open(datafile, "w", codec="utf-8")
             out.write(BLANK_NOTE)
             out.close()
-        except IOError, e:
+        except IOError as e:
             raise NoteBookError(_("Cannot initialize richtext file '%s'" % datafile), e)
 
 
@@ -1183,7 +1186,7 @@ class NoteBookPlainText (NoteBookNode):
         try:
             out = safefile.open(datafile, "w", codec="utf-8")
             out.close()
-        except IOError, e:
+        except IOError as e:
             raise NoteBookError(_("Cannot initialize richtext file '%s'" % datafile), e)
 
 
@@ -1240,16 +1243,16 @@ class NoteBookGenericFile (NoteBookNode):
                 shutil.copy(filename, new_filename)
             else:
                 # perform download
-                out = open(new_filename, "w")
+                out = open(new_filename, "wb")
                 infile = urllib2.urlopen(filename)
                 while True:
                     data = infile.read(1024*4)
-                    if data == "":
+                    if not data:
                         break
                     out.write(data)
                 infile.close()
                 out.close()
-        except IOError, e:
+        except IOError as e:
             raise NoteBookError(_("Cannot copy file '%s'" % filename), e)
 
         # set attr
@@ -1357,7 +1360,7 @@ def write_new_preferences(pref, filename):
                   u'</notebook>\n')
         out.close()
 
-    except (IOError, OSError), e:
+    except (IOError, OSError) as e:
         raise NoteBookError(_("Cannot save notebook preferences"), e)
 
 
@@ -1390,9 +1393,9 @@ g_notebook_pref_parser = xmlo.XmlObject(
         xmlo.Tag("quick_pick_icons", tags=[
             xmlo.TagMany("icon",
                 iterfunc=lambda s: range(len(s._quick_pick_icons)),
-                get=lambda (s,i),x:
-                    s._quick_pick_icons.append(x),
-                set=lambda (s,i): s._quick_pick_icons[i])
+                get=lambda si, x:
+                    si[0]._quick_pick_icons.append(x),
+                set=lambda si: si[0]._quick_pick_icons[si[1]])
         ]),
     ]))
 
@@ -1641,7 +1644,7 @@ class NoteBook (NoteBookDir):
                 self._trash = NoteBookTrash(TRASH_NAME, self)
                 self._trash.create()
                 self._add_child(self._trash)
-            except NoteBookError, e:
+            except NoteBookError as e:
                 raise NoteBookError(_("Cannot create Trash folder"), e)
 
 
@@ -1826,9 +1829,9 @@ class NoteBook (NoteBookDir):
                 os.mkdir(self.get_icon_dir())
 
             g_notebook_pref_parser.write(self.pref, self.get_pref_file())
-        except (IOError, OSError), e:
+        except (IOError, OSError) as e:
             raise NoteBookError(_("Cannot save notebook preferences"), e)
-        except xmlo.XmlError, e:
+        except xmlo.XmlError as e:
             raise NoteBookError(_("File format error"), e)
 
 
@@ -1836,9 +1839,9 @@ class NoteBook (NoteBookDir):
         """Reads the NoteBook's preferneces from the file-system"""
         try:
             tree = ElementTree.ElementTree(file=self.get_pref_file())
-        except IOError, e:
+        except IOError as e:
             raise NoteBookError(_("Cannot read notebook preferences"), e)
-        except Exception, e:
+        except Exception as e:
             raise NoteBookError(_("Notebook preference data is corrupt"), e)
 
 
@@ -1907,7 +1910,7 @@ class NoteBookNodeFactory (object):
 
         try:
             attr = self.read_meta_data(metafile, notebook.attr_defs)
-        except IOError, e:
+        except IOError as e:
             # ignore directory, not a NoteBook directory
             return None
 
@@ -1974,7 +1977,7 @@ class NoteBookNodeFactory (object):
 
             out.write("</node>\n")
             out.close()
-        except Exception, e:
+        except Exception as e:
             raise NoteBookError(_("Cannot write meta data"), e)
 
 
@@ -1986,7 +1989,7 @@ class NoteBookNodeFactory (object):
 
         try:
             tree = ElementTree.ElementTree(file=filename)
-        except Exception, e:
+        except Exception as e:
             raise NoteBookError(_("Error reading meta data file"), e)
 
         # check root

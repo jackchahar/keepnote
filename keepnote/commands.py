@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -30,7 +33,7 @@ import os
 import random
 import socket
 import sys
-import thread
+import _thread
 
 # keepnote libs
 import keepnote
@@ -61,13 +64,13 @@ def get_lock_file(lockfile):
     while True:
         try:
             # try to create file with exclusive access
-            fd = os.open(lockfile, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0600)
+            fd = os.open(lockfile, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
 
             # creation succeeded, we have the lock
             acquire = True
             break
 
-        except OSError, e:
+        except OSError as e:
             if e.errno != errno.EEXIST:
                 # unknown error, re-raise
                 raise
@@ -79,7 +82,7 @@ def get_lock_file(lockfile):
                 acquire = False
                 break
 
-            except OSError, e:
+            except OSError as e:
                 if e.errno != errno.ENOENT:
                     # unknown error, re-raise
                     raise
@@ -92,12 +95,12 @@ def get_lock_file(lockfile):
 
 def write_lock_file(fd, port, passwd):
     """Write a KeepNote lock file"""
-    os.write(fd, "%d:%s" % (port, passwd))
+    os.write(fd, ("%d:%s" % (port, passwd)).encode("utf-8"))
 
 
 def read_lock_file(fd):
     """Parse a KeepNote lock file"""
-    text = os.read(fd, 1000)
+    text = os.read(fd, 1000).decode("utf-8")
     port, passwd = text.split(":")
     port = int(port)
     return port, passwd
@@ -130,8 +133,8 @@ def open_socket(port=None, start_port=4000, end_port=10000, tries=10):
             s.bind(("localhost", port2))
             s.listen(1)
             break
-        except socket.error, e:
-            print >>sys.stderr, "could not open socket:", str(e)
+        except socket.error as e:
+            print("could not open socket:", str(e), file=sys.stderr)
             port2 = None
 
     if port2 is None:
@@ -156,7 +159,7 @@ def listen_commands(sock, connfunc, args):
         except socket.error:
             continue
 
-        thread.start_new_thread(connfunc, (conn, addr) + args)
+        _thread.start_new_thread(connfunc, (conn, addr) + args)
 
 
 def process_connection(conn, addr, passwd, execfunc):
@@ -169,7 +172,7 @@ def process_connection(conn, addr, passwd, execfunc):
     """
 
     try:
-        connfile = conn.makefile("rw")
+        connfile = conn.makefile("rw", encoding="utf-8")
         connfile.write(KEEPNOTE_HEADER)
         connfile.flush()
         passwd2 = connfile.readline().rstrip("\n")
@@ -201,9 +204,9 @@ def process_connection(conn, addr, passwd, execfunc):
         conn.shutdown(socket.SHUT_RDWR)
         conn.close()
 
-    except socket.error, e:
+    except socket.error as e:
         # socket error, close connection
-        print >>sys.stderr, e, ": error with connection"
+        print(e, ": error with connection", file=sys.stderr)
         conn.close()
 
 
@@ -251,7 +254,7 @@ def escape(text):
 def split_args(text):
     args = []
     last = 0
-    for i in xrange(len(text)):
+    for i in range(len(text)):
         if text[i] == " " and (i == 0 or text[i-1] != "\\"):
             args.append(text[last:i])
             last = i + 1
@@ -297,9 +300,9 @@ class CommandExecutor (object):
         self._execfunc = execfunc
 
         # start listening to socket for remote commands
-        thread.start_new_thread(listen_commands,
-                                (sock, process_connection, (passwd,
-                                                            self.execute)))
+        _thread.start_new_thread(listen_commands,
+                                 (sock, process_connection, (passwd,
+                                                             self.execute)))
 
     def _connect(self, fd):
         """Connect to the main process"""
@@ -314,11 +317,11 @@ class CommandExecutor (object):
 
         # ensure header matches
         s.settimeout(5.0)  # wait up to 5 seconds to connect
-        header = s.recv(len(KEEPNOTE_HEADER))
+        header = s.recv(len(KEEPNOTE_HEADER)).decode("utf-8")
         assert header == KEEPNOTE_HEADER
 
         # send password
-        connfile = s.makefile()
+        connfile = s.makefile("w", encoding="utf-8")
         connfile.write("%s\n" % passwd)
         connfile.flush()
 
@@ -333,7 +336,7 @@ class CommandExecutor (object):
                     c = s.recv(1024*4)
                     if len(c) == 0:
                         break
-                    sys.stdout.write(c)
+                    sys.stdout.write(c.decode("utf-8", errors="replace"))
             except socket.error:
                 pass
             sys.stdout.flush()

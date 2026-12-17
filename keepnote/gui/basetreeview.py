@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,14 +28,17 @@
 #
 
 # python imports
-import urllib
+import urllib.parse
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
-import gobject
-from gtk import gdk
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+gi.require_version('GdkPixbuf', '2.0')
+from gi.repository import Gdk
+from gi.repository import GdkPixbuf
+from gi.repository import GObject
+from gi.repository import Gtk
 
 # keepnote imports
 import keepnote
@@ -52,9 +58,10 @@ MIME_TREE_COPY = "application/x-keepnote-tree-copy"
 MIME_NODE_CUT = "application/x-keepnote-node-cut"
 
 # treeview drag and drop config
-DROP_URI = ("text/uri-list", 0, 1)
-DROP_TREE_MOVE = ("drop_node", gtk.TARGET_SAME_APP, 0)
-#DROP_NO = ("drop_no", gtk.TARGET_SAME_WIDGET, 0)
+DROP_URI = Gtk.TargetEntry.new("text/uri-list", 0, 1)
+DROP_TREE_MOVE = Gtk.TargetEntry.new(
+    "drop_node", Gtk.TargetFlags.SAME_APP, 0)
+#DROP_NO = Gtk.TargetEntry.new("drop_no", Gtk.TargetFlags.SAME_WIDGET, 0)
 
 
 # treeview reorder rules
@@ -66,26 +73,28 @@ REORDER_ALL = 2
 def parse_utf(text):
 
     # TODO: lookup the standard way to do this
+    if isinstance(text, str):
+        return text
 
-    if (text[:2] in ('\xff\xfe', '\xfe\xff') or
-            (len(text) > 1 and text[1] == '\x00') or
-            (len(text) > 3 and text[3] == '\x00')):
+    if (text[:2] in (b'\xff\xfe', b'\xfe\xff') or
+            (len(text) > 1 and text[1:2] == b'\x00') or
+            (len(text) > 3 and text[3:4] == b'\x00')):
         return text.decode("utf16")
     else:
-        text = text.replace("\x00", "")
-        return unicode(text, "utf8")
+        text = text.replace(b"\x00", b"")
+        return text.decode("utf8")
 
 
 def compute_new_path(model, target, drop_position):
-    """Compute the new path of a tagret rowiter in a treemodel"""
-    path = model.get_path(target)
+    """Compute the new path of a target rowiter in a treemodel"""
+    path = tuple(model.get_path(target).get_indices())
 
-    if drop_position == gtk.TREE_VIEW_DROP_INTO_OR_BEFORE or \
-       drop_position == gtk.TREE_VIEW_DROP_INTO_OR_AFTER:
+    if (drop_position == Gtk.TreeViewDropPosition.INTO_OR_BEFORE or
+            drop_position == Gtk.TreeViewDropPosition.INTO_OR_AFTER):
         return path + (0,)
-    elif drop_position == gtk.TREE_VIEW_DROP_BEFORE:
+    elif drop_position == Gtk.TreeViewDropPosition.BEFORE:
         return path
-    elif drop_position == gtk.TREE_VIEW_DROP_AFTER:
+    elif drop_position == Gtk.TreeViewDropPosition.AFTER:
         return path[:-1] + (path[-1] + 1,)
     else:
         raise Exception("unknown drop position %s" %
@@ -105,11 +114,11 @@ class TextRendererValidator (object):
         self.parse = parse2
 
 
-class KeepNoteBaseTreeView (gtk.TreeView):
+class KeepNoteBaseTreeView (Gtk.TreeView):
     """Base class for treeviews of a NoteBook notes"""
 
     def __init__(self):
-        gtk.TreeView.__init__(self)
+        Gtk.TreeView.__init__(self)
 
         self.model = None
         self.rich_model = None
@@ -167,25 +176,26 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
         # configure drag and drop events
         self.enable_model_drag_source(
-            gtk.gdk.BUTTON1_MASK, [DROP_TREE_MOVE], gtk.gdk.ACTION_MOVE)
+            Gdk.ModifierType.BUTTON1_MASK, [DROP_TREE_MOVE],
+            Gdk.DragAction.MOVE)
         self.drag_source_set(
-            gtk.gdk.BUTTON1_MASK,
+            Gdk.ModifierType.BUTTON1_MASK,
             [DROP_TREE_MOVE],
-            gtk.gdk.ACTION_MOVE)
+            Gdk.DragAction.MOVE)
         self.enable_model_drag_dest([DROP_TREE_MOVE, DROP_URI],
-                                    gtk.gdk.ACTION_MOVE |
-                                    gtk.gdk.ACTION_COPY |
-                                    gtk.gdk.ACTION_LINK)
+                                    Gdk.DragAction.MOVE |
+                                    Gdk.DragAction.COPY |
+                                    Gdk.DragAction.LINK)
 
         self.drag_dest_set(
-            gtk.DEST_DEFAULT_HIGHLIGHT | gtk.DEST_DEFAULT_MOTION,
+            Gtk.DestDefaults.HIGHLIGHT | Gtk.DestDefaults.MOTION,
             [DROP_TREE_MOVE, DROP_URI],
-            gtk.gdk.ACTION_DEFAULT |
-            gtk.gdk.ACTION_MOVE |
-            gtk.gdk.ACTION_COPY |
-            gtk.gdk.ACTION_LINK |
-            gtk.gdk.ACTION_PRIVATE |
-            gtk.gdk.ACTION_ASK)
+            Gdk.DragAction.DEFAULT |
+            Gdk.DragAction.MOVE |
+            Gdk.DragAction.COPY |
+            Gdk.DragAction.LINK |
+            Gdk.DragAction.PRIVATE |
+            Gdk.DragAction.ASK)
 
     def set_master_node(self, node):
         self._master_node = node
@@ -236,7 +246,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         # set new model
         self.model = model
         self.rich_model = None
-        gtk.TreeView.set_model(self, self.model)
+        Gtk.TreeView.set_model(self, self.model)
 
         # set new model
         if self.model is not None:
@@ -286,7 +296,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
             self.get_selection().unselect_all()
             self.get_selection().select_path(path)
 
-        self._menu.popup(None, None, None, button, time)
+        self._menu.popup(None, None, None, None, button, time)
         self._menu.show()
         return True
 
@@ -324,7 +334,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
     def _add_text_render(self, column, attr, editable=False,
                          validator=TextRendererValidator()):
         # cell renderer text
-        cell = gtk.CellRendererText()
+        cell = Gtk.CellRendererText()
         cell.set_fixed_height_from_font(1)
         column.pack_start(cell, True)
         column.add_attribute(cell, 'text',
@@ -354,7 +364,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
     def _add_pixbuf_render(self, column, attr, attr_open=None):
 
-        cell = gtk.CellRendererPixbuf()
+        cell = Gtk.CellRendererPixbuf()
         column.pack_start(cell, False)
         column.add_attribute(cell, 'pixbuf',
                              self.rich_model.get_column_by_name(attr).pos)
@@ -435,12 +445,12 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
         # builtin column types
         if attr == self._attr_icon:
-            coltype = gdk.Pixbuf
+            coltype = GdkPixbuf.Pixbuf
             coltype_sort = None
             get = lambda node: get_node_icon(node, False,
                                              node in self.rich_model.fades)
         elif attr == self._attr_icon_open:
-            coltype = gdk.Pixbuf
+            coltype = GdkPixbuf.Pixbuf
             coltype_sort = None
             get = lambda node: get_node_icon(node, True,
                                              node in self.rich_model.fades)
@@ -468,7 +478,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
     def format_timestamp(self, timestamp):
         return (get_str_timestamp(timestamp, formats=self._date_formats)
-                if timestamp is not None else u"")
+                if timestamp is not None else "")
 
     #=========================================
     # model change callbacks
@@ -484,7 +494,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         self.cancel_editing()
 
         # save scrolling
-        self.__scroll = self.widget_to_tree_coords(0, 0)
+        self.__scroll = self.convert_widget_to_tree_coords(0, 0)
 
     def _on_node_changed_end(self, model, nodes):
 
@@ -497,13 +507,14 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                         path = get_path_from_node(
                             self.model, child,
                             self.rich_model.get_node_column_pos())
-                        self.expand_row(path, False)
+                        if path is not None:
+                            self.expand_row(Gtk.TreePath(path), False)
             else:
                 try:
                     path = get_path_from_node(
                         self.model, node,
                         self.rich_model.get_node_column_pos())
-                except:
+                except Exception:
                     path = None
                 if path is not None:
                     parent = node.get_parent()
@@ -513,10 +524,10 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                     # visible (i.e. len(path)>1) in treeview
                     if (parent and self.is_node_expanded(parent) and
                             len(path) > 1):
-                        self.expand_row(path[:-1], False)
+                        self.expand_row(Gtk.TreePath(path[:-1]), False)
 
                     if self.is_node_expanded(node):
-                        self.expand_row(path, False)
+                        self.expand_row(Gtk.TreePath(path), False)
 
         # if nodes still exist, and expanded, try to reselect them
         sel_count = 0
@@ -527,12 +538,13 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                 path2 = get_path_from_node(
                     self.model, node, self.rich_model.get_node_column_pos())
                 if (path2 is not None and
-                        (len(path2) <= 1 or self.row_expanded(path2[:-1]))):
+                        (len(path2) <= 1 or
+                         self.row_expanded(Gtk.TreePath(path2[:-1])))):
                     # reselect and scroll to node
-                    selection.select_path(path2)
+                    selection.select_path(Gtk.TreePath(path2))
 
         # restore scroll
-        gobject.idle_add(lambda: self.scroll_to_point(*self.__scroll))
+        GObject.idle_add(lambda: self.scroll_to_point(*self.__scroll))
 
         # resume emitting selection changes
         self.__suppress_sel = False
@@ -546,7 +558,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
         self.__sel_nodes = self.get_selected_nodes()
         if self.__suppress_sel:
-            self.get_selection().stop_emission("changed")
+            self.get_selection().stop_emission_by_name("changed")
 
     def is_node_expanded(self, node):
         # query expansion from nodes
@@ -594,7 +606,8 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
     def cancel_editing(self):
         if self.editing_path:
-            self.set_cursor_on_cell(self.editing_path, None, None, False)
+            self.set_cursor_on_cell(
+                Gtk.TreePath(self.editing_path), None, None, False)
 
     #===========================================
     # actions
@@ -604,7 +617,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         path = get_path_from_node(self.model, node,
                                   self.rich_model.get_node_column_pos())
         if path is not None:
-            self.expand_to_path(path)
+            self.expand_to_path(Gtk.TreePath(path))
 
     def collapse_all_beneath(self, path):
         """Collapse all children beneath a path"""
@@ -630,9 +643,10 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                                       self.rich_model.get_node_column_pos())
             if path is not None:
                 if len(path) > 1:
-                    self.expand_to_path(path[:-1])
-                self.set_cursor(path)
-                gobject.idle_add(lambda: self.scroll_to_cell(path))
+                    self.expand_to_path(Gtk.TreePath(path[:-1]))
+                self.set_cursor(Gtk.TreePath(path), None, False)
+                GObject.idle_add(lambda: self.scroll_to_cell(
+                    Gtk.TreePath(path), None, False, 0, 0))
         else:
             # unselect all nodes
             self.get_selection().unselect_all()
@@ -658,10 +672,10 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
     def get_selected_iters(self):
         """Return a list of currently selected TreeIter's"""
-        iters = []
-        self.get_selection().selected_foreach(lambda model, path, it:
-                                              iters.append(it))
-        return iters
+        model, paths = self.get_selection().get_selected_rows()
+        if model is None:
+            return []
+        return [model.get_iter(path) for path in paths]
 
     # TODO: add a reselect if node is deleted
     # select next sibling or parent
@@ -684,7 +698,8 @@ class KeepNoteBaseTreeView (gtk.TreeView):
             except:
                 pass
 
-        gobject.idle_add(lambda: self.scroll_to_cell(path))
+        GObject.idle_add(lambda: self.scroll_to_cell(
+            Gtk.TreePath(path), None, False, 0, 0))
 
     def on_editing_canceled(self, cellrenderer):
         """Callback for canceled of title editing"""
@@ -708,13 +723,13 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         # determine value from new_text, if invalid, ignore it
         try:
             new_val = validator.parse(new_text)
-        except:
+        except Exception:
             return
 
         # set new attr and catch errors
         try:
             node.set_attr(attr, new_val)
-        except NoteBookError, e:
+        except NoteBookError as e:
             self.emit("error", e.msg, e)
 
         # reselect node
@@ -722,8 +737,9 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         path = get_path_from_node(self.model, node,
                                   self.rich_model.get_node_column_pos())
         if path is not None:
-            self.set_cursor(path)
-            gobject.idle_add(lambda: self.scroll_to_cell(path))
+            self.set_cursor(Gtk.TreePath(path), None, False)
+            GObject.idle_add(lambda: self.scroll_to_cell(
+                Gtk.TreePath(path), None, False, 0, 0))
 
         self.emit("edit-node", node, attr, new_val)
 
@@ -735,11 +751,12 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
         nodes = self.get_selected_nodes()
         if len(nodes) > 0:
-            clipboard = self.get_clipboard(selection=CLIPBOARD_NAME)
+            clipboard = self.get_clipboard(CLIPBOARD_NAME)
 
-            targets = [(MIME_NODE_COPY, gtk.TARGET_SAME_APP, -1),
-                       ("text/html", 0, -1),
-                       ("text/plain", 0, -1)]
+            targets = [
+                Gtk.TargetEntry.new(MIME_NODE_COPY, Gtk.TargetFlags.SAME_APP, -1),
+                Gtk.TargetEntry.new("text/html", 0, -1),
+                Gtk.TargetEntry.new("text/plain", 0, -1)]
 
             clipboard.set_with_data(targets, self._get_selection_data,
                                     self._clear_selection_data,
@@ -749,12 +766,13 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
         nodes = self.get_selected_nodes()
         if len(nodes) > 0:
-            clipboard = self.get_clipboard(selection=CLIPBOARD_NAME)
+            clipboard = self.get_clipboard(CLIPBOARD_NAME)
 
-            targets = [(MIME_TREE_COPY, gtk.TARGET_SAME_APP, -1),
-                       (MIME_NODE_COPY, gtk.TARGET_SAME_APP, -1),
-                       ("text/html", 0, -1),
-                       ("text/plain", 0, -1)]
+            targets = [
+                Gtk.TargetEntry.new(MIME_TREE_COPY, Gtk.TargetFlags.SAME_APP, -1),
+                Gtk.TargetEntry.new(MIME_NODE_COPY, Gtk.TargetFlags.SAME_APP, -1),
+                Gtk.TargetEntry.new("text/html", 0, -1),
+                Gtk.TargetEntry.new("text/plain", 0, -1)]
 
             clipboard.set_with_data(targets, self._get_selection_data,
                                     self._clear_selection_data,
@@ -765,11 +783,12 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
         nodes = widget.get_selected_nodes()
         if len(nodes) > 0:
-            clipboard = self.get_clipboard(selection=CLIPBOARD_NAME)
+            clipboard = self.get_clipboard(CLIPBOARD_NAME)
 
-            targets = [(MIME_NODE_CUT, gtk.TARGET_SAME_APP, -1),
-                       ("text/html", 0, -1),
-                       ("text/plain", 0, -1)]
+            targets = [
+                Gtk.TargetEntry.new(MIME_NODE_CUT, Gtk.TargetFlags.SAME_APP, -1),
+                Gtk.TargetEntry.new("text/html", 0, -1),
+                Gtk.TargetEntry.new("text/plain", 0, -1)]
 
             clipboard.set_with_data(targets, self._get_selection_data,
                                     self._clear_selection_data,
@@ -780,61 +799,75 @@ class KeepNoteBaseTreeView (gtk.TreeView):
     def _on_paste_node(self, widget):
         """Paste into the treeview"""
 
-        clipboard = self.get_clipboard(selection=CLIPBOARD_NAME)
+        clipboard = self.get_clipboard(CLIPBOARD_NAME)
 
-        targets = clipboard.wait_for_targets()
-        if targets is None:
-            # nothing on clipboard
+        res = clipboard.wait_for_targets()
+        if isinstance(res, tuple):
+            ok, targets = res
+            if not ok or not targets:
+                return
+            targets = set(t.name() for t in targets)
+        elif res is None:
             return
-        targets = set(targets)
+        else:
+            targets = set(t.name() if hasattr(t, "name") else t for t in res)
 
         if MIME_NODE_CUT in targets:
             # request KEEPNOTE node objects
-            clipboard.request_contents(MIME_NODE_CUT, self._do_paste_nodes)
+            clipboard.request_contents(
+                Gdk.Atom.intern(MIME_NODE_CUT, False), self._do_paste_nodes)
 
         elif MIME_TREE_COPY in targets:
             # request KEEPNOTE node objects
-            clipboard.request_contents(MIME_TREE_COPY, self._do_paste_nodes)
+            clipboard.request_contents(
+                Gdk.Atom.intern(MIME_TREE_COPY, False), self._do_paste_nodes)
 
         elif MIME_NODE_COPY in targets:
             # request KEEPNOTE node objects
-            clipboard.request_contents(MIME_NODE_COPY, self._do_paste_nodes)
+            clipboard.request_contents(
+                Gdk.Atom.intern(MIME_NODE_COPY, False), self._do_paste_nodes)
 
     def _get_selection_data(self, clipboard, selection_data, info, nodes):
         """Callback for when Clipboard needs selection data"""
 
-        if MIME_NODE_CUT in selection_data.target:
-            # set nodes
-            selection_data.set(MIME_NODE_CUT, 8,
-                               ";".join([node.get_attr("nodeid")
-                                         for node in nodes]))
+        target = selection_data.get_target().name()
 
-        elif MIME_TREE_COPY in selection_data.target:
+        if MIME_NODE_CUT in target:
             # set nodes
-            selection_data.set(MIME_TREE_COPY, 8,
-                               ";".join([node.get_attr("nodeid")
-                                         for node in nodes]))
+            selection_data.set(
+                Gdk.Atom.intern(MIME_NODE_CUT, False), 8,
+                ";".join([node.get_attr("nodeid")
+                          for node in nodes]).encode("utf-8"))
 
-        elif MIME_NODE_COPY in selection_data.target:
+        elif MIME_TREE_COPY in target:
             # set nodes
-            selection_data.set(MIME_NODE_COPY, 8,
-                               ";".join([node.get_attr("nodeid")
-                                         for node in nodes]))
+            selection_data.set(
+                Gdk.Atom.intern(MIME_TREE_COPY, False), 8,
+                ";".join([node.get_attr("nodeid")
+                          for node in nodes]).encode("utf-8"))
 
-        elif "text/html" in selection_data.target:
+        elif MIME_NODE_COPY in target:
+            # set nodes
+            selection_data.set(
+                Gdk.Atom.intern(MIME_NODE_COPY, False), 8,
+                ";".join([node.get_attr("nodeid")
+                          for node in nodes]).encode("utf-8"))
+
+        elif "text/html" in target:
             # set html
-            selection_data.set("text/html", 8,
-                               " ".join(["<a href='%s'>%s</a>" %
-                                         (node.get_url(),
-                                          node.get_title())
-                                         for node in nodes]))
+            selection_data.set(
+                Gdk.Atom.intern("text/html", False), 8,
+                " ".join(["<a href='%s'>%s</a>" %
+                          (node.get_url(),
+                           node.get_title())
+                          for node in nodes]).encode("utf-8"))
 
         else:
             # set plain text
             selection_data.set_text(" ".join([node.get_url()
-                                              for node in nodes]))
+                                              for node in nodes]), -1)
 
-    def _do_paste_nodes(self, clipboard, selection_data, data):
+    def _do_paste_nodes(self, clipboard, selection_data, data=None):
         """Paste nodes into treeview"""
         if self._notebook is None:
             return
@@ -847,21 +880,23 @@ class KeepNoteBaseTreeView (gtk.TreeView):
             parent = self._notebook
 
         # find nodes to paste
-        nodeids = selection_data.data.split(";")
+        raw_data = selection_data.get_data()
+        if isinstance(raw_data, bytes):
+            raw_data = raw_data.decode("utf-8")
+        nodeids = raw_data.split(";")
         nodes = [self._get_node(nodeid) for nodeid in nodeids]
 
-        #nodes = [self._notebook.get_node_by_id(nodeid)
-        #         for nodeid in nodeids]
+        target = selection_data.get_target().name()
 
-        if selection_data.target == MIME_NODE_CUT:
+        if target == MIME_NODE_CUT:
             for node in nodes:
                 try:
                     if node is not None:
                         node.move(parent)
-                except:
+                except Exception:
                     keepnote.log_error()
 
-        elif selection_data.target == MIME_TREE_COPY:
+        elif target == MIME_TREE_COPY:
             for node in nodes:
                 try:
                     if node is not None:
@@ -869,7 +904,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                 except Exception:
                     keepnote.log_error()
 
-        elif selection_data.target == MIME_NODE_COPY:
+        elif target == MIME_NODE_COPY:
             for node in nodes:
                 try:
                     if node is not None:
@@ -877,7 +912,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                 except Exception:
                     keepnote.log_error()
 
-    def _clear_selection_data(self, clipboard, data):
+    def _clear_selection_data(self, clipboard, data=None):
         """Callback for when Clipboard contents are reset"""
         self._clear_fading()
 
@@ -930,12 +965,12 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         header_height = [0]
 
         if self.get_headers_visible():
-            self.forall(lambda w, d: header_height.__setitem__(
-                0, w.allocation.height), None)
+            self.forall(lambda w: header_height.__setitem__(
+                0, w.get_allocated_height()))
 
         # get mouse poistion in tree coordinates
         x, y = self.get_pointer()
-        x, y = self.widget_to_tree_coords(x, y - header_height[0])
+        x, y = self.convert_widget_to_tree_coords(x, y - header_height[0])
 
         # get visible rect in tree coordinates
         rect = self.get_visible_rect()
@@ -969,7 +1004,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
     def _on_drag_begin(self, treeview, drag_context):
         """Callback for beginning of drag and drop"""
-        self.stop_emission("drag-begin")
+        self.stop_emission_by_name("drag-begin")
 
         iters = self.get_selected_iters()
         if len(iters) == 0:
@@ -981,8 +1016,9 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         # setup the drag icon
         if self._get_icon:
             pixbuf = self._get_icon(source)
-            pixbuf = pixbuf.scale_simple(40, 40, gtk.gdk.INTERP_BILINEAR)
-            self.drag_source_set_icon_pixbuf(pixbuf)
+            pixbuf = pixbuf.scale_simple(
+                40, 40, GdkPixbuf.InterpType.BILINEAR)
+            Gtk.drag_set_icon_pixbuf(drag_context, pixbuf, 0, 0)
 
         # clear the destination row
         self._dest_row = None
@@ -991,7 +1027,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
         self._is_dragging = True
         self._drag_count = 0
-        gobject.timeout_add(200, self._on_drag_timer)
+        GObject.timeout_add(200, self._on_drag_timer)
 
     def _on_drag_motion(self, treeview, drag_context, x, y, eventtime,
                         stop_emit=True):
@@ -1003,7 +1039,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
         # override gtk's default drag motion code
         if stop_emit:
-            self.stop_emission("drag-motion")
+            self.stop_emission_by_name("drag-motion")
 
         # if reordering is disabled then terminate the drag
         if self._reorder == REORDER_NONE:
@@ -1018,10 +1054,12 @@ class KeepNoteBaseTreeView (gtk.TreeView):
             target = self.model.get_iter(target_path)
             target_node = self.model.get_value(target, self._node_col)
 
+            targets = [t.name() for t in drag_context.list_targets()]
+
             # process node drops
-            if "drop_node" in drag_context.targets:
+            if "drop_node" in targets:
                 # get source
-                source_widget = drag_context.get_source_widget()
+                source_widget = Gtk.drag_get_source_widget(drag_context)
                 source_nodes = source_widget.get_drag_nodes()
 
                 # determine if drag is allowed
@@ -1034,32 +1072,40 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                 if allow:
                     self.set_drag_dest_row(target_path, drop_position)
                     self._dest_row = target_path, drop_position
-                    drag_context.drag_status(gdk.ACTION_MOVE, eventtime)
+                    Gdk.drag_status(
+                        drag_context, Gdk.DragAction.MOVE, eventtime)
 
-            elif "text/uri-list" in drag_context.targets:
+            elif "text/uri-list" in targets:
                 if self._drop_allowed(None, target_node, drop_position):
                     self.set_drag_dest_row(target_path, drop_position)
                     self._dest_row = target_path, drop_position
-                    drag_context.drag_status(gdk.ACTION_COPY, eventtime)
+                    Gdk.drag_status(
+                        drag_context, Gdk.DragAction.COPY, eventtime)
 
     def _on_drag_drop(self, widget, drag_context, x, y, timestamp):
         """
         Callback for drop event
         """
         # override gtk's default drag drop code
-        self.stop_emission("drag-drop")
+        self.stop_emission_by_name("drag-drop")
 
         # if reordering is disabled, reject drop
         if self._reorder == REORDER_NONE:
-            drag_context.finish(False, False, timestamp)
+            Gtk.drag_finish(drag_context, False, False, timestamp)
             return False
 
-        # cause get data event to occur
-        if "drop_node" in drag_context.targets:
-            self.drag_get_data(drag_context, "drop_node")
+        targets = [t.name() for t in drag_context.list_targets()]
 
-        elif "text/uri-list" in drag_context.targets:
-            self.drag_get_data(drag_context, "text/uri-list")
+        # cause get data event to occur
+        if "drop_node" in targets:
+            Gtk.drag_get_data(
+                widget, drag_context,
+                Gdk.Atom.intern("drop_node", False), timestamp)
+
+        elif "text/uri-list" in targets:
+            Gtk.drag_get_data(
+                widget, drag_context,
+                Gdk.Atom.intern("text/uri-list", False), timestamp)
 
         # accept drop
         return True
@@ -1074,7 +1120,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         """
 
         # override gtk's delete event
-        self.stop_emission("drag-data-delete")
+        self.stop_emission_by_name("drag-data-delete")
 
         # do nothing else, deleting old copy is handled else where
 
@@ -1085,7 +1131,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         """
 
         # override gtk's data get code
-        self.stop_emission("drag-data-get")
+        self.stop_emission_by_name("drag-data-get")
 
         # TODO: think more about what data to actually set for
         # tree_set_row_drag_data()
@@ -1093,7 +1139,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         if len(iters) > 0:
             source = iters[0]
             source_path = self.model.get_path(source)
-            selection_data.tree_set_row_drag_data(self.model, source_path)
+            Gtk.tree_set_row_drag_data(selection_data, self.model, source_path)
 
     def _on_drag_data_received(self, treeview, drag_context, x, y,
                                selection_data, info, eventtime):
@@ -1102,7 +1148,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         Callback for when data is received from source widget
         """
         # override gtk's data received code
-        self.stop_emission("drag-data-received")
+        self.stop_emission_by_name("drag-data-received")
 
         # NOTE: force one more call to motion, since Windows ignores
         # cross app drag calls
@@ -1111,15 +1157,17 @@ class KeepNoteBaseTreeView (gtk.TreeView):
 
         # if no destination, give up.  Occurs when drop is not allowed
         if self._dest_row is None:
-            drag_context.finish(False, False, eventtime)
+            Gtk.drag_finish(drag_context, False, False, eventtime)
             return
 
-        if "drop_node" in drag_context.targets:
+        targets = [t.name() for t in drag_context.list_targets()]
+
+        if "drop_node" in targets:
             # process node drops
             self._on_drag_node_received(treeview, drag_context, x, y,
                                         selection_data, info, eventtime)
 
-        elif "text/uri-list" in drag_context.targets:
+        elif "text/uri-list" in targets:
             target_path, drop_position = self._dest_row
             target = self.model.get_iter(target_path)
             target_node = self.model.get_value(target, self._node_col)
@@ -1128,8 +1176,8 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                 new_path = compute_new_path(self.model, target, drop_position)
                 parent = self._get_node_from_path(new_path[:-1])
 
-                uris = parse_utf(selection_data.data)
-                uris = [xx for xx in (urllib.unquote(uri.strip())
+                uris = parse_utf(selection_data.get_data())
+                uris = [xx for xx in (urllib.parse.unquote(uri.strip())
                                       for uri in uris.split("\n"))
                         if len(xx) > 0 and xx[0] != "#"]
 
@@ -1140,11 +1188,11 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                             # remove one more '/' for windows
                             uri = uri[1:]
                     self.emit("drop-file", parent, new_path[-1], uri)
-            drag_context.finish(True, False, eventtime)
+            Gtk.drag_finish(drag_context, True, False, eventtime)
 
         else:
             # unknown drop type, reject
-            drag_context.finish(False, False, eventtime)
+            Gtk.drag_finish(drag_context, False, False, eventtime)
 
     def _get_node_from_path(self, path):
 
@@ -1153,7 +1201,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
             assert self._master_node is not None
             return self._master_node
         else:
-            it = self.model.get_iter(path)
+            it = self.model.get_iter(Gtk.TreePath(path))
             return self.model.get_value(it, self._node_col)
 
     def _on_drag_node_received(self, treeview, drag_context, x, y,
@@ -1168,10 +1216,10 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         new_path = compute_new_path(self.model, target, drop_position)
 
         # get source
-        source_widget = drag_context.get_source_widget()
+        source_widget = Gtk.drag_get_source_widget(drag_context)
         source_nodes = source_widget.get_drag_nodes()
         if len(source_nodes) == 0:
-            drag_context.finish(False, False, eventtime)
+            Gtk.drag_finish(drag_context, False, False, eventtime)
             return
 
         # determine new parent and index
@@ -1183,7 +1231,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         for source_node in source_nodes:
             # determine if drop is allowed
             if not self._drop_allowed(source_node, target_node, drop_position):
-                drag_context.finish(False, False, eventtime)
+                Gtk.drag_finish(drag_context, False, False, eventtime)
                 continue
 
             # perform move in notebook model
@@ -1192,9 +1240,9 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                 index = new_parent.get_children().index(source_node)
                 # NOTE: we update index in case moving source_node changes
                 # the drop path
-            except NoteBookError, e:
+            except NoteBookError as e:
                 # TODO: think about whether finish should always be false
-                drag_context.finish(False, False, eventtime)
+                Gtk.drag_finish(drag_context, False, False, eventtime)
                 self.emit("error", e.msg, e)
                 return
 
@@ -1202,7 +1250,7 @@ class KeepNoteBaseTreeView (gtk.TreeView):
         self.emit("goto-node", source_nodes[0])
 
         # notify that drag was successful
-        drag_context.finish(True, True, eventtime)
+        Gtk.drag_finish(drag_context, True, True, eventtime)
 
     def _drop_allowed(self, source_node, target_node, drop_position):
         """Determine if drop is allowed"""
@@ -1214,8 +1262,9 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                 return False
             ptr = ptr.get_parent()
 
-        drop_into = (drop_position == gtk.TREE_VIEW_DROP_INTO_OR_BEFORE or
-                     drop_position == gtk.TREE_VIEW_DROP_INTO_OR_AFTER)
+        drop_into = (
+            drop_position == Gtk.TreeViewDropPosition.INTO_OR_BEFORE or
+            drop_position == Gtk.TreeViewDropPosition.INTO_OR_AFTER)
 
         return (
             # (1) do not let nodes move out of notebook root
@@ -1231,37 +1280,38 @@ class KeepNoteBaseTreeView (gtk.TreeView):
                  target_node.get_parent() == source_node.get_parent()))
 
 
-gobject.type_register(KeepNoteBaseTreeView)
-gobject.signal_new("goto-node", KeepNoteBaseTreeView, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new(
-    "activate-node", KeepNoteBaseTreeView, gobject.SIGNAL_RUN_LAST,
-    gobject.TYPE_NONE, (object,))
-gobject.signal_new(
-    "delete-node", KeepNoteBaseTreeView, gobject.SIGNAL_RUN_LAST,
-    gobject.TYPE_NONE, (object,))
-gobject.signal_new("goto-parent-node", KeepNoteBaseTreeView,
-                   gobject.SIGNAL_RUN_LAST, gobject.TYPE_NONE, ())
-gobject.signal_new("copy-clipboard", KeepNoteBaseTreeView,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, ())
-gobject.signal_new("copy-tree-clipboard", KeepNoteBaseTreeView,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, ())
-gobject.signal_new("cut-clipboard", KeepNoteBaseTreeView,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, ())
-gobject.signal_new("paste-clipboard", KeepNoteBaseTreeView,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, ())
-gobject.signal_new("select-nodes", KeepNoteBaseTreeView,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("edit-node", KeepNoteBaseTreeView,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object, str, str))
-gobject.signal_new("drop-file", KeepNoteBaseTreeView,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object, int, str))
-gobject.signal_new("error", KeepNoteBaseTreeView, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (str, object,))
+GObject.type_register(KeepNoteBaseTreeView)
+GObject.signal_new("goto-node", KeepNoteBaseTreeView,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new(
+    "activate-node", KeepNoteBaseTreeView, GObject.SignalFlags.RUN_LAST,
+    GObject.TYPE_NONE, (object,))
+GObject.signal_new(
+    "delete-node", KeepNoteBaseTreeView, GObject.SignalFlags.RUN_LAST,
+    GObject.TYPE_NONE, (object,))
+GObject.signal_new("goto-parent-node", KeepNoteBaseTreeView,
+                   GObject.SignalFlags.RUN_LAST, GObject.TYPE_NONE, ())
+GObject.signal_new("copy-clipboard", KeepNoteBaseTreeView,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, ())
+GObject.signal_new("copy-tree-clipboard", KeepNoteBaseTreeView,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, ())
+GObject.signal_new("cut-clipboard", KeepNoteBaseTreeView,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, ())
+GObject.signal_new("paste-clipboard", KeepNoteBaseTreeView,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, ())
+GObject.signal_new("select-nodes", KeepNoteBaseTreeView,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("edit-node", KeepNoteBaseTreeView,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object, str, str))
+GObject.signal_new("drop-file", KeepNoteBaseTreeView,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object, int, str))
+GObject.signal_new("error", KeepNoteBaseTreeView, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (str, object,))

@@ -1,0 +1,45 @@
+# Maintainer: Jack Chahar <jackchahar59@gmail.com>
+# Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar <jackchahar59@gmail.com> (December 2026),
+# based on original KeepNote.
+pkgname=keepnote
+pkgver=0.7.9
+pkgrel=1
+pkgdesc="Cross-platform note-taking application (Python 3 / GTK 3 edition)"
+arch=('any')
+url="mailto:jackchahar59@gmail.com"
+license=('GPL-2.0-or-later')
+depends=(
+    'python'
+    'python-gobject'
+    'python-cairo'
+    'gtk3'
+    'sqlite'
+    'hicolor-icon-theme'
+    'xdg-utils'
+)
+optdepends=(
+    'gtkspell3: inline spell checking support'
+    'gtksourceview3: syntax-highlighted source editor support'
+    'imagemagick: screenshot capture utility on X11'
+    'python-pillow: image handling support'
+)
+makedepends=(
+    'python-build'
+    'python-installer'
+    'python-wheel'
+    'python-setuptools'
+)
+
+build() {
+    local _root="$startdir/../.."
+    cd "$_root"
+    python -m build --wheel --no-isolation --outdir "$srcdir/dist"
+}
+
+package() {
+    local _root="$startdir/../.."
+    python -m installer --destdir="$pkgdir" "$srcdir"/dist/*.whl
+    install -Dm644 "$_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 "$_root/LICENSE-MIT" "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+    install -Dm644 "$_root/NOTICE" "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+}

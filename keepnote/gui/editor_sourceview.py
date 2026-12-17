@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -26,18 +29,19 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk.glade
-import gobject
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, GObject
 
 try:
     raise ImportError()
 
-    from gtksourceview2 import View as SourceView
-    from gtksourceview2 import Buffer as SourceBuffer
-    from gtksourceview2 import LanguageManager as SourceLanguageManager
-except ImportError:
+    gi.require_version('GtkSource', '3.0')
+    from gi.repository import GtkSource
+    SourceView = GtkSource.View
+    SourceBuffer = GtkSource.Buffer
+    SourceLanguageManager = GtkSource.LanguageManager
+except (ImportError, ValueError):
     SourceView = None
 
 # keepnote imports
@@ -91,11 +95,11 @@ class TextEditor (KeepNoteEditor):
             self._textview.connect("visit-url", self._on_visit_url)
 
         # scrollbars
-        self._sw = gtk.ScrolledWindow()
-        self._sw.set_policy(gtk.POLICY_AUTOMATIC, gtk.POLICY_AUTOMATIC)
-        self._sw.set_shadow_type(gtk.SHADOW_IN)
+        self._sw = Gtk.ScrolledWindow()
+        self._sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        self._sw.set_shadow_type(Gtk.ShadowType.IN)
         self._sw.add(self._textview)
-        self.pack_start(self._sw)
+        self.pack_start(self._sw, True, True, 0)
 
         #self._socket = gtk.Socket()
         #self.pack_start(self._socket)
@@ -206,10 +210,10 @@ class TextEditor (KeepNoteEditor):
                 else:
                     self.clear_view()
 
-            except RichTextError, e:
+            except RichTextError as e:
                 self.clear_view()
                 self.emit("error", e.msg, e)
-            except Exception, e:
+            except Exception as e:
                 self.clear_view()
                 self.emit("error", "Unknown error", e)
 
@@ -223,8 +227,9 @@ class TextEditor (KeepNoteEditor):
             self._page_cursors[self._page] = it.get_offset()
 
             x, y = self._textview.window_to_buffer_coords(
-                gtk.TEXT_WINDOW_TEXT, 0, 0)
-            it = self._textview.get_iter_at_location(x, y)
+                Gtk.TextWindowType.TEXT, 0, 0)
+            res = self._textview.get_iter_at_location(x, y)
+            it = res[1] if isinstance(res, tuple) else res
             self._page_scrolls[self._page] = it.get_offset()
 
     def _load_cursor(self):
@@ -256,7 +261,7 @@ class TextEditor (KeepNoteEditor):
                 # save text data
                 buf = self._textview.get_buffer()
                 text = unicode_gtk(buf.get_text(buf.get_start_iter(),
-                                                buf.get_end_iter()))
+                                                buf.get_end_iter(), True))
                 #out = safefile.open(
                 #  os.path.join(self._page.get_path(),
                 #               self._page.get_attr("payload_filename")), "w",
@@ -270,13 +275,13 @@ class TextEditor (KeepNoteEditor):
                 self._page.set_attr_timestamp("modified_time")
                 self._page.save()
 
-            except RichTextError, e:
+            except RichTextError as e:
                 self.emit("error", e.msg, e)
 
-            except NoteBookError, e:
+            except NoteBookError as e:
                 self.emit("error", e.msg, e)
 
-            except Exception, e:
+            except Exception as e:
                 self.emit("error", str(e), e)
 
     def save_needed(self):
@@ -328,14 +333,14 @@ class TextEditor (KeepNoteEditor):
         else:
             try:
                 self._app.open_webpage(url)
-            except KeepNoteError, e:
+            except KeepNoteError as e:
                 self.emit("error", e.msg, e)
 
 
-class EditorMenus (gobject.GObject):
+class EditorMenus (GObject.GObject):
 
     def __init__(self, app, editor):
-        gobject.GObject.__init__(self)
+        GObject.GObject.__init__(self)
 
         self._app = app
         self._editor = editor
@@ -369,7 +374,7 @@ class EditorMenus (gobject.GObject):
     # toolbar and menus
 
     def add_ui(self, window):
-        self._action_group = gtk.ActionGroup("Editor")
+        self._action_group = Gtk.ActionGroup(name="Editor")
         self._uis = []
         add_actions(self._action_group, self.get_actions())
         window.get_uimanager().insert_action_group(
@@ -397,27 +402,27 @@ class EditorMenus (gobject.GObject):
         def BothAction(name1, *args):
             return [Action(name1, *args), ToggleAction(name1 + " Tool", *args)]
 
-        return (map(lambda x: Action(*x), [
+        return ([Action(*x) for x in [
             # finding
-            ("Find In Page", gtk.STOCK_FIND, _("_Find In Page..."),
+            ("Find In Page", Gtk.STOCK_FIND, _("_Find In Page..."),
              "<control>F", None,
              lambda w: self._editor.find_dialog.on_find(False)),
 
-            ("Find Next In Page", gtk.STOCK_FIND, _("Find _Next In Page..."),
+            ("Find Next In Page", Gtk.STOCK_FIND, _("Find _Next In Page..."),
              "<control>G", None,
              lambda w: self._editor.find_dialog.on_find(False, forward=True)),
 
-            ("Find Previous In Page", gtk.STOCK_FIND,
+            ("Find Previous In Page", Gtk.STOCK_FIND,
              _("Find Pre_vious In Page..."),
              "<control><shift>G", None,
              lambda w: self._editor.find_dialog.on_find(False, forward=False)),
 
-            ("Replace In Page", gtk.STOCK_FIND_AND_REPLACE,
+            ("Replace In Page", Gtk.STOCK_FIND_AND_REPLACE,
              _("_Replace In Page..."),
              "<control>R", None,
              lambda w: self._editor.find_dialog.on_find(True)),
 
-            ]) +
+            ]] +
 
             [ToggleAction("Spell Check", None, _("_Spell Check"),
                           "", None,

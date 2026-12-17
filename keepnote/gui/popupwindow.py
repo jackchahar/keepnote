@@ -1,20 +1,22 @@
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+from gi.repository import Gdk
+from gi.repository import Gtk
 
 
-class PopupWindow (gtk.Window):
+class PopupWindow (Gtk.Window):
     """A customizable popup window"""
 
     def __init__(self, parent):
-        gtk.Window.__init__(self, gtk.WINDOW_POPUP)
-        self.set_type_hint(gtk.gdk.WINDOW_TYPE_HINT_MENU)
+        Gtk.Window.__init__(self, type=Gtk.WindowType.POPUP)
+        self.set_type_hint(Gdk.WindowTypeHint.MENU)
         self.set_transient_for(parent.get_toplevel())
-        self.set_flags(gtk.CAN_FOCUS)
-        self.add_events(gtk.gdk.KEY_PRESS_MASK |
-                        gtk.gdk.KEY_RELEASE_MASK)
+        self.set_can_focus(True)
+        self.add_events(Gdk.EventMask.KEY_PRESS_MASK |
+                        Gdk.EventMask.KEY_RELEASE_MASK)
 
         self._parent = parent
         self._parent.get_toplevel().connect("configure-event",
@@ -41,10 +43,12 @@ class PopupWindow (gtk.Window):
         self._y2 = y2
 
         # get screen dimensions
-        screenh = gtk.gdk.screen_height()
+        screen = self.get_screen() or Gdk.Screen.get_default()
+        screenh = screen.get_height()
 
         # account for window
-        wx, wy = win.get_origin()
+        origin = win.get_origin()
+        wx, wy = origin[-2], origin[-1]
         x3 = wx
         y3 = wy
 
@@ -54,8 +58,10 @@ class PopupWindow (gtk.Window):
         y3 += rect.y
 
         # get size of popup
-        w, h = self.child.size_request()
-        self.resize(w, h)
+        pref = self.get_child().get_preferred_size()[1]
+        w, h = pref.width, pref.height
+        if w > 0 and h > 0:
+            self.resize(w, h)
 
         # perform move
         if y + y3 + h < screenh:

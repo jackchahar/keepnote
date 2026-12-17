@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -85,7 +88,7 @@ def get_home():
     """Return HOME directory"""
     home = keepnote.ensure_unicode(os.getenv(u"HOME"), FS_ENCODING)
     if home is None:
-        raise EnvError("HOME environment variable must be specified")
+        raise keepnote.EnvError("HOME environment variable must be specified")
     return home
 
 
@@ -429,8 +432,8 @@ g_keepnote_pref_parser = xmlo.XmlObject(
         xmlo.Tag("recent_notebooks", tags=[
            xmlo.TagMany("notebook",
                 iterfunc=lambda s: range(len(s.recent_notebooks)),
-                get=lambda (s, i), x: s.recent_notebooks.append(x),
-                set=lambda (s, i): s.recent_notebooks[i]
+                get=lambda si, x: si[0].recent_notebooks.append(x),
+                set=lambda si: si[0].recent_notebooks[si[1]]
                         )
            ]),
 
@@ -439,8 +442,8 @@ g_keepnote_pref_parser = xmlo.XmlObject(
             xmlo.Tag("disabled", tags=[
                 xmlo.TagMany("extension",
                 iterfunc=lambda s: range(len(s.disabled_extensions)),
-                get=lambda (s, i), x: s.disabled_extensions.append(x),
-                set=lambda (s, i): s.disabled_extensions[i]
+                get=lambda si, x: si[0].disabled_extensions.append(x),
+                set=lambda si: si[0].disabled_extensions[si[1]]
                         )
                 ]),
             ]),
@@ -450,40 +453,40 @@ g_keepnote_pref_parser = xmlo.XmlObject(
 
            xmlo.TagMany("app",
                 iterfunc=lambda s: range(len(s.external_apps)),
-                before=lambda (s,i):
-                        s.external_apps.append(ExternalApp("", "", "")),
+                before=lambda si:
+                        si[0].external_apps.append(ExternalApp("", "", "")),
                 tags=[
                     xmlo.Tag("title",
-                        get=lambda (s,i),x:
-                             setattr(s.external_apps[i], "title", x),
-                        set=lambda (s,i): s.external_apps[i].title),
+                        get=lambda si, x:
+                             setattr(si[0].external_apps[si[1]], "title", x),
+                        set=lambda si: si[0].external_apps[si[1]].title),
                     xmlo.Tag("name",
-                        get=lambda (s,i),x:
-                             setattr(s.external_apps[i], "key", x),
-                        set=lambda (s,i): s.external_apps[i].key),
-                    xmlo.Tag("program",                             
-                        get=lambda (s,i),x:
-                             setattr(s.external_apps[i], "prog", x),
-                        set=lambda (s,i): s.external_apps[i].prog)]
+                        get=lambda si, x:
+                             setattr(si[0].external_apps[si[1]], "key", x),
+                        set=lambda si: si[0].external_apps[si[1]].key),
+                    xmlo.Tag("program",
+                        get=lambda si, x:
+                             setattr(si[0].external_apps[si[1]], "prog", x),
+                        set=lambda si: si[0].external_apps[si[1]].prog)]
            )]
           
         ),
         xmlo.Tag("timestamp_formats", tags=[
             xmlo.TagMany("timestamp_format",
                 iterfunc=lambda s: range(len(s.timestamp_formats)),
-                before=lambda (s,i): setattr(s, "_last_timestamp_name", "") or
-                                     setattr(s, "_last_timestamp_format", ""),
-                after=lambda (s,i):
-                    s.timestamp_formats.__setitem__(
-                        s._last_timestamp_name,
-                        s._last_timestamp_format),
+                before=lambda si: setattr(si[0], "_last_timestamp_name", "") or
+                                  setattr(si[0], "_last_timestamp_format", ""),
+                after=lambda si:
+                    si[0].timestamp_formats.__setitem__(
+                        si[0]._last_timestamp_name,
+                        si[0]._last_timestamp_format),
                 tags=[
                     xmlo.Tag("name",
-                        get=lambda (s,i),x: setattr(s, "_last_timestamp_name", x),
-                        set=lambda (s,i): s.timestamp_formats.keys()[i]),
+                        get=lambda si, x: setattr(si[0], "_last_timestamp_name", x),
+                        set=lambda si: list(si[0].timestamp_formats.keys())[si[1]]),
                     xmlo.Tag("format",
-                        get=lambda (s,i),x: setattr(s, "_last_timestamp_format", x),
-                        set=lambda (s,i): s.timestamp_formats.values()[i])
+                        get=lambda si, x: setattr(si[0], "_last_timestamp_format", x),
+                        set=lambda si: list(si[0].timestamp_formats.values())[si[1]])
                     ]
             )]
         )

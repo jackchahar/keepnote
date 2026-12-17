@@ -1,0 +1,159 @@
+name: Build Packages
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archlinux:
+    name: Build Arch Linux (.pkg.tar.zst)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install build and runtime dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel \
+            git \
+            python \
+            python-gobject \
+            python-cairo \
+            gtk3 \
+            sqlite \
+            hicolor-icon-theme \
+            xdg-utils \
+            python-build \
+            python-installer \
+            python-wheel \
+            python-setuptools
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build .pkg.tar.zst package
+        run: |
+          useradd -m builder
+          cp -a "$GITHUB_WORKSPACE" /tmp/keepnote-src
+          mkdir -p /tmp/arch-pkg /tmp/arch-build "$GITHUB_WORKSPACE/dist"
+          chown -R builder:builder /tmp/keepnote-src /tmp/arch-pkg /tmp/arch-build
+          su -s /bin/bash builder -c '
+            set -euo pipefail
+            cd /tmp/keepnote-src/pkg/arch
+            PKGDEST=/tmp/arch-pkg BUILDDIR=/tmp/arch-build makepkg -f --noconfirm
+          '
+          cp -f /tmp/arch-pkg/*.pkg.tar.zst "$GITHUB_WORKSPACE/dist/"
+          ls -lh "$GITHUB_WORKSPACE/dist/"
+
+      - name: Upload Arch package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: keepnote-arch-pkg-tar-zst
+          path: dist/*.pkg.tar.zst
+
+  debian:
+    name: Build Debian/Ubuntu (.deb)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Debian build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            debhelper \
+            dh-python \
+            dpkg-dev \
+            fakeroot \
+            pybuild-plugin-pyproject \
+            python3-all \
+            python3-build \
+            python3-installer \
+            python3-setuptools \
+            python3-wheel
+
+      - name: Build .deb package
+        run: |
+          chmod +x pkg/deb/make-deb.sh
+          ./pkg/deb/make-deb.sh
+          ls -lh dist/*.deb
+
+      - name: Upload Debian package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: keepnote-debian-deb
+          path: dist/*.deb
+
+  rpm:
+    name: Build Fedora/RHEL (.rpm)
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - name: Install RPM build dependencies
+        run: |
+          dnf install -y \
+            findutils \
+            git \
+            gzip \
+            python3-build \
+            python3-devel \
+            python3-installer \
+            python3-setuptools \
+            python3-wheel \
+            rpm-build \
+            tar
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build .rpm package
+        run: |
+          chmod +x pkg/rpm/make-rpm.sh
+          ./pkg/rpm/make-rpm.sh
+          ls -lh dist/*.rpm
+
+      - name: Upload RPM package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: keepnote-fedora-rpm
+          path: dist/*.rpm
+
+  windows:
+    name: Build Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 Python + GTK 3 + PyInstaller
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gtk3
+            mingw-w64-x86_64-python
+            mingw-w64-x86_64-python-cairo
+            mingw-w64-x86_64-python-gobject
+            mingw-w64-x86_64-python-pyinstaller
+            mingw-w64-x86_64-sqlite3
+
+      - name: Build Windows keepnote.exe
+        shell: cmd
+        run: |
+          set "PATH=C:\msys64\mingw64\bin;%PATH%"
+          set "PYTHON=C:\msys64\mingw64\bin\python.exe"
+          call pkg\win\build_win.bat
+          dir dist\keepnote.exe
+
+      - name: Upload Windows .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: keepnote-windows-exe
+          path: dist/keepnote.exe

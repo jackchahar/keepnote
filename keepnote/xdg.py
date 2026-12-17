@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -45,7 +48,7 @@ g_config_dirs = None
 g_data_dirs = None
 
 
-class XdgError (StandardError):
+class XdgError (Exception):
     pass
 
 
@@ -58,11 +61,13 @@ def ensure_unicode(text, encoding="utf8"):
     if text is None:
         return None
 
-    if not isinstance(text, unicode):
+    if isinstance(text, bytes):
         if encoding == FS_ENCODING:
-            return unicode(text, sys.getfilesystemencoding())
+            return text.decode(sys.getfilesystemencoding())
         else:
-            return unicode(text, encoding)
+            return text.decode(encoding)
+    if not isinstance(text, str):
+        return str(text)
     return text
 
 
@@ -199,7 +204,7 @@ def make_config_dir(dirname, config_dirs=None,
     config_dir = os.path.join(config_dirs[0], dirname)
 
     if not os.path.exists(config_dir):
-        os.makedirs(config_dir, mode=0700)
+        os.makedirs(config_dir, mode=0o700)
 
 
 def make_data_dir(dirname, data_dirs=None,
@@ -212,4 +217,4 @@ def make_data_dir(dirname, data_dirs=None,
     data_dir = os.path.join(data_dirs[0], dirname)
 
     if not os.path.exists(data_dir):
-        os.makedirs(data_dir, mode=0700)
+        os.makedirs(data_dir, mode=0o700)

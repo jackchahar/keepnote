@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,10 +28,12 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
-import gobject
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+from gi.repository import Gdk
+from gi.repository import GObject
+from gi.repository import Gtk
 
 # keepnote imports
 import keepnote
@@ -81,7 +86,7 @@ class TabbedViewer (Viewer):
                                 ThreePaneViewer)
 
         # layout
-        self._tabs = gtk.Notebook()
+        self._tabs = Gtk.Notebook()
         self._tabs.show()
         self._tabs.set_property("show-border", False)
         self._tabs.set_property("homogeneous", True)
@@ -107,7 +112,7 @@ class TabbedViewer (Viewer):
 
     def iter_viewers(self):
         """Iterate through all viewers"""
-        for i in xrange(self._tabs.get_n_pages()):
+        for i in range(self._tabs.get_n_pages()):
             yield self._tabs.get_nth_page(i)
 
     def new_tab(self, viewer=None, init="current_node"):
@@ -208,7 +213,7 @@ class TabbedViewer (Viewer):
                 self.emit("modified", notebook.save_needed())
             else:
                 self.emit("modified", False)
-        gobject.idle_add(func)
+        GObject.idle_add(func)
 
     def _on_tab_added(self, tabs, child, page_num):
         """Callback when a tab is added"""
@@ -263,7 +268,8 @@ class TabbedViewer (Viewer):
 
     def _on_button_press(self, widget, event):
         if (self.get_toplevel().get_focus() == self._tabs and
-                event.button == 1 and event.type == gtk.gdk._2BUTTON_PRESS):
+                event.button == 1 and
+                event.type == Gdk.EventType.DOUBLE_BUTTON_PRESS):
             # double click, start tab name editing
             label = self._tabs.get_tab_label(self._tabs.get_nth_page(
                 self._tabs.get_current_page()))
@@ -456,7 +462,7 @@ class TabbedViewer (Viewer):
         """Add the view's UI to a window"""
         assert window == self._main_window
         self._ui_ready = True
-        self._action_group = gtk.ActionGroup("Tabbed Viewer")
+        self._action_group = Gtk.ActionGroup(name="Tabbed Viewer")
         self._uis = []
         add_actions(self._action_group, self._get_actions())
         self._main_window.get_uimanager().insert_action_group(
@@ -509,7 +515,7 @@ class TabbedViewer (Viewer):
 
     def _get_actions(self):
 
-        actions = map(lambda x: Action(*x), [
+        actions = [Action(*x) for x in [
             ("New Tab", None, _("New _Tab"),
              "<shift><control>T", _("Open a new tab"),
              lambda w: self.new_tab()),
@@ -523,14 +529,14 @@ class TabbedViewer (Viewer):
              "<control>Page_Up", _("Switch to previous tab"),
              lambda w: self.switch_tab(-1))
 
-            ])
+            ]]
         return actions
 
 
-class TabLabel (gtk.HBox):
+class TabLabel (Gtk.HBox):
 
     def __init__(self, tabs, viewer, icon, text):
-        gtk.HBox.__init__(self, False, 2)
+        Gtk.HBox.__init__(self, homogeneous=False, spacing=2)
 
         #self.name = None
 
@@ -538,31 +544,31 @@ class TabLabel (gtk.HBox):
         self.viewer = viewer
 
         # icon
-        self.icon = gtk.Image()
+        self.icon = Gtk.Image()
         if icon:
             self.icon.set_from_pixbuf(icon)
         self.icon.show()
 
         # label
-        self.label = gtk.Label(text)
+        self.label = Gtk.Label(label=text)
         self.label.set_alignment(0, .5)
         self.label.show()
 
         # entry
-        self.entry = gtk.Entry()
+        self.entry = Gtk.Entry()
         self.entry.set_alignment(0)
         self.entry.connect("focus-out-event", lambda w, e: self.stop_editing())
         self.entry.connect("editing-done", self._done)
         self._editing = False
 
         # close button
-        self.close_button_state = [gtk.STATE_NORMAL]
+        self.close_button_state = [Gtk.StateFlags.NORMAL]
 
         def highlight(w, state):
-            self.close_button_state[0] = w.get_state()
-            w.set_state(state)
+            self.close_button_state[0] = w.get_state_flags()
+            w.set_state_flags(state, True)
 
-        self.eclose_button = gtk.EventBox()
+        self.eclose_button = Gtk.EventBox()
         self.close_button = keepnote.gui.get_resource_image("close_tab.png")
         self.eclose_button.add(self.close_button)
         self.eclose_button.show()
@@ -570,7 +576,7 @@ class TabLabel (gtk.HBox):
         self.close_button.set_alignment(0, .5)
         self.eclose_button.connect(
             "enter-notify-event",
-            lambda w, e: highlight(w, gtk.STATE_PRELIGHT))
+            lambda w, e: highlight(w, Gtk.StateFlags.PRELIGHT))
         self.eclose_button.connect(
             "leave-notify-event",
             lambda w, e: highlight(w, self.close_button_state[0]))
@@ -596,15 +602,15 @@ class TabLabel (gtk.HBox):
 
         if not self._editing:
             self._editing = True
-            w, h = self.label.get_child_requisition()
+            pref = self.label.get_preferred_size()[1]
             self.remove(self.label)
             self.entry.set_text(self.label.get_label())
             self.pack_start(self.entry, True, True, 0)
             self.reorder_child(self.entry, 1)
-            self.entry.set_size_request(w, h)
+            self.entry.set_size_request(pref.width, pref.height)
             self.entry.show()
             self.entry.grab_focus()
-            self.entry.start_editing(gtk.gdk.Event(gtk.gdk.NOTHING))
+            self.entry.start_editing(Gdk.Event.new(Gdk.EventType.NOTHING))
 
     def stop_editing(self):
         if self._editing:
@@ -622,6 +628,6 @@ class TabLabel (gtk.HBox):
         self.icon.set_from_pixbuf(pixbuf)
 
 
-gobject.type_register(TabLabel)
-gobject.signal_new("new-name", TabLabel, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
+GObject.type_register(TabLabel)
+GObject.signal_new("new-name", TabLabel, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))

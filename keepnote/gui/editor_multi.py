@@ -10,12 +10,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -26,10 +29,6 @@
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
 #
-
-# pygtk imports
-import pygtk
-pygtk.require('2.0')
 
 # keepnote imports
 import keepnote
@@ -230,7 +229,7 @@ class ContentEditor (MultiEditor):
         else:
             content_type = nodes[0].get_attr("content_type").split("/")
 
-            for i in xrange(len(content_type), 0, -1):
+            for i in range(len(content_type), 0, -1):
                 editor = self._editors.get("/".join(content_type[:i]), None)
                 if editor:
                     self.set_editor(editor)

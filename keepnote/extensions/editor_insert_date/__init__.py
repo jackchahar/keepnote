@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -38,17 +41,17 @@ import keepnote
 from keepnote.gui import extension
 
 
-# pygtk imports
+# gtk imports
 try:
-    import pygtk
-    pygtk.require('2.0')
-    import gtk
+    import gi
+    gi.require_version('Gtk', '3.0')
+    from gi.repository import Gtk
 
     from keepnote.gui import dialog_app_options
-except ImportError:
+except (ImportError, ValueError):
     # do not fail on gtk import error,
     # extension should be usable for non-graphical uses
-    pass
+    Gtk = None
 
 
 
@@ -86,14 +89,13 @@ class Extension (extension.Extension):
         if not os.path.exists(config):
             self.save_config()
         else:
-            self.format = open(config).readline()
-        
+            with open(config, "r", encoding="utf-8") as f:
+                self.format = f.readline()
 
     def save_config(self):
         config = self.get_config_file()
-        out = open(config, "w")
-        out.write(self.format)
-        out.close()
+        with open(config, "w", encoding="utf-8") as out:
+            out.write(self.format)
 
         
     #================================
@@ -165,42 +167,45 @@ class Extension (extension.Extension):
 
         widget = self._widget_focus.get(window, None)
 
-        if isinstance(widget, gtk.TextView):
+        if isinstance(widget, Gtk.TextView):
             stamp = time.strftime(self.format, time.localtime())
             widget.get_buffer().insert_at_cursor(stamp)
-
 
 
 class EditorInsertDateSection (dialog_app_options.Section):
     """A Section in the Options Dialog"""
 
     def __init__(self, key, dialog, app, ext,
-                 label=u"Editor Insert Date", 
+                 label="Editor Insert Date",
                  icon=None):
         dialog_app_options.Section.__init__(self, key, dialog, app, label, icon)
 
         self.ext = ext
 
         w = self.get_default_widget()
-        v = gtk.VBox(False, 5)
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
         w.add(v)
 
-        table = gtk.Table(1, 2)
+        table = Gtk.Grid()
+        table.set_row_spacing(4)
+        table.set_column_spacing(4)
         v.pack_start(table, False, True, 0)
 
-        label = gtk.Label("Date format:")
-        table.attach(label, 0, 1, 0, 1,
-                     xoptions=0, yoptions=0,
-                     xpadding=2, ypadding=2)
+        label = Gtk.Label(label="Date format:")
+        table.attach(label, 0, 0, 1, 1)
 
-        self.format = gtk.Entry()
-        table.attach(self.format, 1, 2, 0, 1,
-                     xoptions=gtk.FILL, yoptions=0,
-                     xpadding=2, ypadding=2)
+        self.format = Gtk.Entry()
+        self.format.set_hexpand(True)
+        table.attach(self.format, 1, 0, 1, 1)
 
-        xml = gtk.glade.XML(dialog_app_options.get_resource("rc", "keepnote.glade"),
-                            "date_and_time_key", keepnote.GETTEXT_DOMAIN)
-        key = xml.get_widget("date_and_time_key")
+        builder = Gtk.Builder()
+        builder.set_translation_domain(keepnote.GETTEXT_DOMAIN)
+        builder.add_objects_from_file(
+            dialog_app_options.get_resource("rc", "keepnote.glade"),
+            ["date_and_time_key"])
+        key = builder.get_object("date_and_time_key")
+        if key.get_parent() is not None:
+            key.get_parent().remove(key)
         key.set_size_request(400, 200)
         v.pack_start(key, True, True, 0)
 

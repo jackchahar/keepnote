@@ -1,8 +1,8 @@
 [Setup]
 AppName=${PKG}
 AppVerName=${PKG} ${VERSION}
-AppPublisher=Matt Rasmussen
-AppPublisherURL=http://rasm.ods.org/keepnote
+AppPublisher=Jack Chahar <jackchahar59@gmail.com>
+AppPublisherURL=mailto:jackchahar59@gmail.com
 DefaultDirName={pf}\${PKG}
 DefaultGroupName=${PKG}
 DisableProgramGroupPage=true
@@ -11,7 +11,7 @@ Compression=lzma
 SolidCompression=true
 AllowUNCPath=false
 VersionInfoVersion=${VERSION}
-VersionInfoCompany=Matt Rasmussen
+VersionInfoCompany=Jack Chahar <jackchahar59@gmail.com>
 VersionInfoDescription=${PKG}
 ChangesAssociations=yes
 OutputDir=dist\

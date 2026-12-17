@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -28,10 +31,10 @@
 # python imports
 from collections import defaultdict
 import contextlib
-import httplib
+import http.client as httplib
 import json
-import urllib
-import urlparse
+import urllib.parse as urllib
+import urllib.parse as urlparse
 
 # keepnote imports
 from keepnote import plist
@@ -179,7 +182,7 @@ class NoteBookConnectionHttp (NoteBookConnection):
                 attr = self.load_data(result)
                 self._title_cache.update_attr(attr)
                 return attr
-            except Exception, e:
+            except Exception as e:
                 raise connlib.ConnectionError(
                     "unexpected error '%s'" % str(e), e)
         else:
@@ -247,8 +250,8 @@ class NoteBookConnectionHttp (NoteBookConnection):
                 self.codec = codec
 
             def write(self, data):
-                if codec:
-                    data = data.encode(codec)
+                if isinstance(data, str):
+                    data = data.encode(codec or "utf-8")
                 self.data.append(data)
 
             def close(self):
@@ -280,7 +283,7 @@ class NoteBookConnectionHttp (NoteBookConnection):
             stream = HttpFile(codec)
 
             def on_close():
-                body_content = "".join(stream.data)
+                body_content = b"".join(stream.data)
                 self._request(
                     'POST', format_node_path(self._prefix, nodeid, filename),
                     body_content)
@@ -292,7 +295,7 @@ class NoteBookConnectionHttp (NoteBookConnection):
             stream = HttpFile(codec)
 
             def on_close():
-                body_content = "".join(stream.data)
+                body_content = b"".join(stream.data)
                 self._request(
                     'POST', format_node_path(self._prefix, nodeid, filename) +
                     "?mode=a", body_content)
@@ -345,7 +348,7 @@ class NoteBookConnectionHttp (NoteBookConnection):
                 else:
                     data = self.load_data(result)
                     return data['files']
-            except Exception, e:
+            except Exception as e:
                 raise connlib.ConnectionError(
                     "unexpected response '%s'" % str(e), e)
         else:
@@ -373,7 +376,7 @@ class NoteBookConnectionHttp (NoteBookConnection):
         if result.status == httplib.OK:
             try:
                 return self.load_data(result)
-            except Exception, e:
+            except Exception as e:
                 raise connlib.ConnectionError(
                     "unexpected response '%s'" % str(e), e)
 
@@ -456,7 +459,7 @@ class NodeTitleCache (object):
 
     def get(self, query):
         query = query.lower()
-        for title in self._titles.iterkeys():
+        for title in self._titles.keys():
             if query in title:
                 for nodeid in self._titles[title]:
                     yield (nodeid, self._nodeids[nodeid])

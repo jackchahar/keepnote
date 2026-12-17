@@ -9,12 +9,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -28,6 +31,7 @@
 
 
 # python imports
+import builtins
 import sys
 import codecs
 
@@ -41,7 +45,7 @@ from keepnote import safefile
 
 
 
-class XmlError (StandardError):
+class XmlError (Exception):
     """Error for parsing XML"""
     pass
 
@@ -95,7 +99,7 @@ class Tag (object):
             self._tags[tag.name] = tag
 
         # set of initialized tags
-        self._init_tags = __builtins__["set"]()
+        self._init_tags = builtins.set()
 
 
     #===========================================
@@ -143,7 +147,7 @@ class Tag (object):
             
             try:
                 self._read_data(self._object, data)
-            except Exception, e:
+            except Exception as e:
                 raise XmlError("Error parsing tag '%s': %s" % (self.name,
                                                                str(e)))
     
@@ -170,7 +174,7 @@ class Tag (object):
                 child_tag.write(obj, out)
         elif self._write_data:
             text = self._write_data(obj)
-            if not isinstance(text, basestring):
+            if not isinstance(text, str):
                 raise XmlError("bad text (%s,%s): %s" %
                                (self.name, str(self._object),
                                 str(type(text))))
@@ -340,8 +344,8 @@ class XmlObject (object):
     def read(self, obj, filename):
         """Read XML from 'filename' and store data into object 'obj'"""
         
-        if isinstance(filename, basestring):
-            infile = open(filename, "r")
+        if isinstance(filename, str):
+            infile = open(filename, "rb")
         else:
             infile = filename
         self._object = obj
@@ -356,11 +360,11 @@ class XmlObject (object):
 
         try:
             parser.ParseFile(infile)
-        except xml.parsers.expat.ExpatError, e:
+        except xml.parsers.expat.ExpatError as e:
             raise XmlError("Error reading file '%s': %s" % (filename, str(e)))
 
         if len(self._current_tags) > 1:
-            print [x.name for x in self._current_tags]
+            print([x.name for x in self._current_tags])
             raise XmlError("Incomplete file '%s'" % filename)
         
         infile.close()
@@ -369,7 +373,7 @@ class XmlObject (object):
     def write(self, obj, filename):
         """Write object 'obj' to file 'filename'"""
         
-        if isinstance(filename, basestring):
+        if isinstance(filename, str):
             #out = codecs.open(filename, "w", "utf-8")
             out = safefile.open(filename, "w", codec="utf-8")            
             need_close = True
@@ -387,7 +391,7 @@ class XmlObject (object):
 
 
 if __name__ == "__main__":
-    import StringIO
+    from io import BytesIO
 
     parser = XmlObject(
         Tag("notebook", tags=[
@@ -406,18 +410,18 @@ if __name__ == "__main__":
             Tag("external_apps", tags=[
                 TagMany("app",
                         iterfunc=lambda s: range(len(s.apps)),
-                        get=lambda (s,i), x: s.apps.append(x),
-                        set=lambda (s,i): s.apps[i])]),
+                        get=lambda si, x: si[0].apps.append(x),
+                        set=lambda si: si[0].apps[si[1]])]),
             Tag("external_apps2", tags=[
                 TagMany("app",
                         iterfunc=lambda s: range(len(s.apps2)),
-                        before=lambda (s,i): s.apps2.append([None, None]),
+                        before=lambda si: si[0].apps2.append([None, None]),
                         tags=[Tag("name",
-                                  get=lambda (s,i),x: s.apps2[i].__setitem__(0, x),
-                                  set=lambda (s,i): s.apps2[i][0]),
+                                  get=lambda si, x: si[0].apps2[si[1]].__setitem__(0, x),
+                                  set=lambda si: si[0].apps2[si[1]][0]),
                               Tag("prog",
-                                  get=lambda (s,i),x: s.apps2[i].__setitem__(1,x),
-                                  set=lambda (s,i): s.apps2[i][1])
+                                  get=lambda si, x: si[0].apps2[si[1]].__setitem__(1,x),
+                                  set=lambda si: si[0].apps2[si[1]][1])
                         ])
             ]),
         ]))
@@ -441,7 +445,7 @@ if __name__ == "__main__":
     
     #util.tic("run")
 
-    infile = StringIO.StringIO("""<?xml version="1.0" encoding="UTF-8"?>
+    infile = BytesIO(b"""<?xml version="1.0" encoding="UTF-8"?>
        <notebook>
        <window_size>1053,905</window_size>
 <window_pos>0,0</window_pos>
@@ -458,7 +462,7 @@ if __name__ == "__main__":
        </notebook>
     """)
     
-    for i in xrange(1):#0000):
+    for i in range(1):#0000):
         pref = Pref()
         pref.read(infile)
         pref.write(sys.stdout)

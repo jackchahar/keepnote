@@ -6,11 +6,11 @@
     <key>name</key>
     <string>Export HTML</string>
     <key>author</key>
-    <string>Matt Rasmussen</string>
+    <string>Jack Chahar (original by Matt Rasmussen)</string>
     <key>email</key>
-    <string>rasmus@alum.mit.edu</string>
+    <string>jackchahar59@gmail.com</string>
     <key>website</key>
-    <string>http://keepnote.org</string>
+    <string>mailto:jackchahar59@gmail.com</string>
     <key>description</key>
     <string>Exports a notebook to HTML format</string>
   </dict>

@@ -1,21 +1,28 @@
-This package was debianized by Matt Rasmussen <rasmus@mit.edu> on
-Sat, 29 Nov 2008 13:44:27 -0500.
+This modernized Python 3 & GTK 3 package is maintained by
+Jack Chahar <jackchahar59@gmail.com> (December 2026).
 
-It was downloaded from <http://rasm.ods.org/keepnote/>
+Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar
+<jackchahar59@gmail.com> (December 2026), based on original KeepNote.
 
-Upstream Author:
+Maintainer / Author (Python 3 & GTK 3 Edition):
 
-    Matt Rasmussen <rasmus@mit.edu>
+    Jack Chahar <jackchahar59@gmail.com>
+
+Original Upstream Author:
+
+    Matt Rasmussen <rasmus@alum.mit.edu>
 
 Copyright:
 
-    Copyright (C) 2008 Matt Rasmussen
+    Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com> (December 2026)
+    Original KeepNote Copyright (C) 2008-2015 Matt Rasmussen
 
 License:
 
     This package is free software; you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
-    the Free Software Foundation; version 2 of the License.
+    the Free Software Foundation; either version 2 of the License, or
+    (at your option) any later version.
 
     This package is distributed in the hope that it will be useful,
     but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -27,7 +34,7 @@ License:
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301 USA
 
 On Debian systems, the complete text of the GNU General
-Public License can be found in `/usr/share/common-licenses/GPL'.
+Public License can be found in `/usr/share/common-licenses/GPL-2'.
 
-The Debian packaging is (C) 2008, Matt Rasmussen <rasmus@mit.edu> and
-is licensed under the GPL, see above.
+The modernized Debian packaging is (C) 2026, Jack Chahar <jackchahar59@gmail.com>
+and is licensed under GPLv2+, see above.

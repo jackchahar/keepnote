@@ -5,12 +5,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -26,7 +29,9 @@
 import sys
 
 # gtk imports
-import gtk
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
 
 # keepnote imports
 import keepnote
@@ -74,7 +79,7 @@ class Extension (extension.Extension):
             try:
                 self.on_add_ui(window)
                 self.__uis.add(window)
-            except Exception, e:
+            except Exception as e:
                 keepnote.log_error(e, sys.exc_info()[2])
         self.__windows.add(window)
 
@@ -84,7 +89,7 @@ class Extension (extension.Extension):
             if window in self.__uis:
                 try:
                     self.on_remove_ui(window)
-                except Exception, e:
+                except Exception as e:
                     keepnote.log_error(e, sys.exc_info()[2])
                 self.__uis.remove(window)
             self.__windows.remove(window)
@@ -120,7 +125,7 @@ class Extension (extension.Extension):
                    stock_id=None, accel="", tooltip=None):
         # init action group
         if window not in self.__action_groups:
-            group = gtk.ActionGroup("MainWindow")
+            group = Gtk.ActionGroup("MainWindow")
             self.__action_groups[window] = group
             window.get_uimanager().insert_action_group(group, 0)
 

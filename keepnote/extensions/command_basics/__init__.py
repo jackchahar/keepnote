@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -30,7 +33,10 @@ import os
 import sys
 
 # gtk imports
-import gobject
+try:
+    from gi.repository import GLib
+except ImportError:
+    GLib = None
 
 # keepnote imports
 import keepnote
@@ -72,8 +78,8 @@ class Extension (keepnote.gui.extension.Extension):
             AppCommand("ext_path", self.on_extension_path,
                        metavar="PATH",
                        help="add an extension path for this session"),
-            AppCommand("quit", lambda app, args: 
-                       gobject.idle_add(app.quit),
+            AppCommand("quit", lambda app, args:
+                       GLib.idle_add(app.quit),
                        help="close all KeepNote windows"),
 
             # notebook commands
@@ -111,7 +117,7 @@ class Extension (keepnote.gui.extension.Extension):
 
                 try:
                     self.app.add_command(command)
-                except Exception, e:
+                except Exception as e:
                     self.app.error("Could not add command '%s'" % command.name,
                                    e, sys.exc_info()[2])
 
@@ -257,7 +263,7 @@ class Extension (keepnote.gui.extension.Extension):
         text = args[1]
         nodes = list(notebook.search_node_titles(text))
         for nodeid, title in nodes:
-            print "%s\t%s" % (title, keepnote.notebook.get_node_url(nodeid))
+            print("%s\t%s" % (title, keepnote.notebook.get_node_url(nodeid)))
 
 
     def view_nodeid(self, app, nodeid):

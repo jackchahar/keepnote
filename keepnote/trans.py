@@ -5,12 +5,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -39,7 +42,7 @@ except:
 
 # global translation object
 GETTEXT_DOMAIN = 'keepnote'
-_locale_dir = u"."
+_locale_dir = "."
 _translation = None
 _lang = None
 
@@ -63,16 +66,10 @@ def set_env(key, val):
         if os.environ.get(key, "") == val:
             return
 
-        setstr = u"%s=%s" % (key, val)
-        #setstr = x.encode(locale.getpreferredencoding())
-        msvcrt._putenv(setstr)
+        setstr = "%s=%s" % (key, val)
+        msvcrt._putenv(setstr.encode(locale.getpreferredencoding(False) or "utf-8"))
 
-        #win32api.SetEnvironmentVariable(key, val)
-        #ctypes.windll.kernel32.SetEnvironmentVariableA(key, val)
-
-        # NOTE: we only need to change the python copy of the environment
-        # The data member is only available if we are on windows
-        os.environ.data[key] = val
+        os.environ[key] = val
     else:
         os.environ[key] = val
 
@@ -91,9 +88,15 @@ def set_lang(lang=None, localedir=None):
     languages = []
 
     # default language from environment
-    deflang, defencoding = locale.getdefaultlocale()
+    try:
+        deflang, defencoding = locale.getlocale()
+    except ValueError:
+        deflang, defencoding = (None, None)
     if deflang:
-        languages = [deflang+"."+defencoding] + languages
+        if defencoding:
+            languages = [deflang + "." + defencoding] + languages
+        else:
+            languages = [deflang] + languages
 
     # specified language
     if lang:

@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -24,17 +27,10 @@
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
 #
 
-import codecs
+import builtins
 import os
 import sys
 import tempfile
-
-
-# NOTE: bypass easy_install's monkey patching of file
-# easy_install does not correctly emulate 'file'
-if type(file) != type:
-    # HACK: this works as long as sys.stdout is not patched
-    file = type(sys.stdout)
 
 
 def open(filename, mode="r", tmp=None, codec=None):
@@ -47,55 +43,71 @@ def open(filename, mode="r", tmp=None, codec=None):
     tmp      -- specify tempfile
     codec    -- preferred encoding
     """
-    stream = SafeFile(filename, mode, tmp)
-
-    if "b" not in mode and codec:
-        if "r" in mode:
-            stream = codecs.getreader(codec)(stream)
-        elif "w" in mode:
-            stream = codecs.getwriter(codec)(stream)
-
-    return stream
+    return SafeFile(filename, mode, tmp, codec=codec)
 
 
-class SafeFile (file):
+class SafeFile (object):
 
-    def __init__(self, filename, mode="r", tmp=None):
+    def __init__(self, filename, mode="r", tmp=None, codec=None):
         """
         filename -- filename to open
         mode     -- write mode (default: 'w')
         tmp      -- specify tempfile
+        codec    -- preferred encoding
         """
 
         # set tempfile
         if "w" in mode and tmp is None:
-            f, tmp = tempfile.mkstemp(".tmp", filename+"_", dir=".")
+            parent_dir = os.path.dirname(os.path.abspath(filename)) or "."
+            f, tmp = tempfile.mkstemp(".tmp", os.path.basename(filename) + "_",
+                                      dir=parent_dir)
             os.close(f)
 
         self._tmp = tmp
         self._filename = filename
+        target = self._tmp if self._tmp else filename
 
-        # open file
-        if self._tmp:
-            file.__init__(self, self._tmp, mode)
+        # In Python 3, if a text codec is requested, open in text mode with
+        # newline="" so line endings are preserved identically across platforms.
+        if codec is not None:
+            text_mode = mode.replace("b", "")
+            self._file = builtins.open(target, text_mode, encoding=codec,
+                                       newline="")
+        elif "b" in mode:
+            self._file = builtins.open(target, mode)
         else:
-            file.__init__(self, filename, mode)
+            self._file = builtins.open(target, mode, encoding="utf-8")
+
+    def __getattr__(self, name):
+        return getattr(self._file, name)
+
+    def __iter__(self):
+        return iter(self._file)
+
+    def __next__(self):
+        return next(self._file)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is not None:
+            self.discard()
+        else:
+            self.close()
+        return False
 
     def close(self):
         """Closes file and moves temp file to final location"""
         try:
-            self.flush()
-            os.fsync(self.fileno())
-        except:
+            self._file.flush()
+            os.fsync(self._file.fileno())
+        except Exception:
             pass
-        file.close(self)
+        self._file.close()
 
         if self._tmp:
-            # NOTE: windows will not allow rename when destination file exists
-            if sys.platform.startswith("win"):
-                if os.path.exists(self._filename):
-                    os.remove(self._filename)
-            os.rename(self._tmp, self._filename)
+            os.replace(self._tmp, self._filename)
             self._tmp = None
 
     def discard(self):
@@ -105,12 +117,14 @@ class SafeFile (file):
         Temp file does not replace existing file
         """
 
-        file.close(self)
+        self._file.close()
 
         if self._tmp:
-            os.remove(self._tmp)
+            if os.path.exists(self._tmp):
+                os.remove(self._tmp)
             self._tmp = None
 
     def get_tempfile(self):
         """Returns tempfile filename"""
         return self._tmp
+

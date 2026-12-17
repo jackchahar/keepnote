@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,9 +28,9 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk.glade
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
 
 # keepnote imports
 import keepnote
@@ -44,45 +47,37 @@ class NewImageDialog (object):
 
     def show(self):
 
-        dialog = gtk.Dialog(_("New Image"),
-                            self.main_window,
-                            gtk.DIALOG_MODAL | gtk.DIALOG_DESTROY_WITH_PARENT,
-                            (gtk.STOCK_CANCEL, gtk.RESPONSE_REJECT,
-                             gtk.STOCK_OK, gtk.RESPONSE_ACCEPT))
+        dialog = Gtk.Dialog(
+            title=_("New Image"),
+            parent=self.main_window,
+            flags=Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT)
+        dialog.add_buttons(
+            Gtk.STOCK_CANCEL, Gtk.ResponseType.REJECT,
+            Gtk.STOCK_OK, Gtk.ResponseType.ACCEPT)
 
-        table = gtk.Table(3, 2)
-        dialog.vbox.pack_start(table, False, True, 0)
+        table = Gtk.Grid()
+        table.set_row_spacing(2)
+        table.set_column_spacing(2)
+        dialog.get_content_area().pack_start(table, False, True, 0)
 
-        label = gtk.Label(_("format:"))
-        table.attach(label, 0, 1, 0, 1,
-                     xoptions=0, yoptions=0,
-                     xpadding=2, ypadding=2)
+        label = Gtk.Label(label=_("format:"))
+        table.attach(label, 0, 0, 1, 1)
 
         # make this a drop down
-        self.width = gtk.Entry()
-        table.attach(self.width, 1, 2, 0, 1,
-                     xoptions=gtk.FILL, yoptions=0,
-                     xpadding=2, ypadding=2)
+        self.width = Gtk.Entry()
+        table.attach(self.width, 1, 0, 1, 1)
 
-        label = gtk.Label(_("width:"))
-        table.attach(label, 0, 1, 0, 1,
-                     xoptions=0, yoptions=0,
-                     xpadding=2, ypadding=2)
+        label = Gtk.Label(label=_("width:"))
+        table.attach(label, 0, 0, 1, 1)
 
-        self.width = gtk.Entry()
-        table.attach(self.width, 1, 2, 0, 1,
-                     xoptions=gtk.FILL, yoptions=0,
-                     xpadding=2, ypadding=2)
+        self.width = Gtk.Entry()
+        table.attach(self.width, 1, 0, 1, 1)
 
-        label = gtk.Label(_("height:"))
-        table.attach(label, 0, 1, 0, 1,
-                     xoptions=0, yoptions=0,
-                     xpadding=2, ypadding=2)
+        label = Gtk.Label(label=_("height:"))
+        table.attach(label, 0, 0, 1, 1)
 
-        self.width = gtk.Entry()
-        table.attach(self.width, 1, 2, 0, 1,
-                     xoptions=gtk.FILL, yoptions=0,
-                     xpadding=2, ypadding=2)
+        self.width = Gtk.Entry()
+        table.attach(self.width, 1, 0, 1, 1)
 
         table.show_all()
         dialog.run()

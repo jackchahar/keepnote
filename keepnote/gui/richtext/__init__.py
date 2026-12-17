@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -30,25 +33,22 @@ from itertools import chain
 import os
 import re
 import random
-import StringIO
-import urlparse
+from io import StringIO
+import urllib.parse
 import uuid
 from xml.sax.saxutils import escape
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
-import gobject
-import pango
-from gtk import gdk
-import gtk.keysyms   # this is necessary for py2exe discovery
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, Gdk, GdkPixbuf, GObject, Pango
 
 # try to import spell check
 try:
-    import gtkspell
-except ImportError:
-    gtkspell = None
+    gi.require_version('GtkSpell', '3.0')
+    from gi.repository import GtkSpell
+except (ImportError, ValueError):
+    GtkSpell = None
 
 # textbuffer_tools imports
 from .textbuffer_tools import \
@@ -89,12 +89,12 @@ from keepnote import translate as _
 DEFAULT_FONT = "Sans 10"
 TEXTVIEW_MARGIN = 5
 if keepnote.get_platform() == "darwin":
-    CLIPBOARD_NAME = gdk.SELECTION_PRIMARY
+    CLIPBOARD_NAME = Gdk.SELECTION_PRIMARY
 else:
-    CLIPBOARD_NAME = "CLIPBOARD"
+    CLIPBOARD_NAME = Gdk.SELECTION_CLIPBOARD
 RICHTEXT_ID = -3    # application defined integer for the clipboard
 CONTEXT_MENU_ACCEL_PATH = "<main>/richtext_context_menu"
-QUOTE_FORMAT = u'from <a href="%u">%t</a>:<br/>%s'
+QUOTE_FORMAT = 'from <a href="%u">%t</a>:<br/>%s'
 
 # mime types
 # richtext mime type is process specific
@@ -142,14 +142,16 @@ def parse_font(fontstr):
 def parse_utf(text):
 
     # TODO: lookup the standard way to do this
+    if isinstance(text, str):
+        return text.replace("\x00", "")
 
     if (text[:2] in (codecs.BOM_UTF16_BE, codecs.BOM_UTF16_LE) or
-            (len(text) > 1 and text[1] == '\x00') or
-            (len(text) > 3 and text[3] == '\x00')):
-        return text.decode("utf16")
+            (len(text) > 1 and text[1:2] == b'\x00') or
+            (len(text) > 3 and text[3:4] == b'\x00')):
+        return text.decode("utf-16")
     else:
-        text = text.replace("\x00", "")
-        return unicode(text, "utf8")
+        text = text.replace(b"\x00", b"")
+        return text.decode("utf-8")
 
 
 def parse_ie_html_format(text):
@@ -222,14 +224,14 @@ def replace_vars(text, values):
 #=============================================================================
 
 
-class RichTextError (StandardError):
+class RichTextError (Exception):
     """Class for errors with RichText"""
 
     # NOTE: this is only used for saving and loading in textview
     # should this stay here?
 
     def __init__(self, msg, error):
-        StandardError.__init__(self, msg)
+        Exception.__init__(self, msg)
         self.msg = msg
         self.error = error
 
@@ -240,10 +242,10 @@ class RichTextError (StandardError):
             return self.msg
 
 
-class RichTextMenu (gtk.Menu):
+class RichTextMenu (Gtk.Menu):
     """A popup menu for child widgets in a RichTextView"""
-    def __inti__(self):
-        gtk.Menu.__init__(self)
+    def __init__(self):
+        Gtk.Menu.__init__(self)
         self._child = None
 
     def set_child(self, child):
@@ -277,13 +279,13 @@ class RichTextIO (object):
             if stream:
                 out = stream
             else:
-                out = codecs.open(filename, "w", "utf-8")
+                out = open(filename, "w", encoding="utf-8")
             self._html_buffer.set_output(out)
             self._html_buffer.write(buffer_contents,
                                     textbuffer.tag_table,
                                     title=title)
             out.close()
-        except IOError, e:
+        except IOError as e:
             raise RichTextError("Could not save '%s'." % filename, e)
 
         textbuffer.set_modified(False)
@@ -311,7 +313,7 @@ class RichTextIO (object):
             if stream:
                 infile = stream
             else:
-                infile = codecs.open(filename, "r", "utf-8")
+                infile = open(filename, "r", encoding="utf-8")
             buffer_contents = self._html_buffer.read(infile)
             textbuffer.insert_contents(buffer_contents,
                                        textbuffer.get_start_iter())
@@ -320,7 +322,7 @@ class RichTextIO (object):
             # put cursor at begining
             textbuffer.place_cursor(textbuffer.get_start_iter())
 
-        except (HtmlError, IOError, Exception), e:
+        except (HtmlError, IOError, Exception) as e:
             err = e
             textbuffer.clear()
             if textview:
@@ -398,11 +400,11 @@ class RichTextDragDrop (object):
         return None
 
 
-class RichTextView (gtk.TextView):
+class RichTextView (Gtk.TextView):
     """A RichText editor widget"""
 
     def __init__(self, textbuffer=None):
-        gtk.TextView.__init__(self, textbuffer)
+        Gtk.TextView.__init__(self)
 
         self._textbuffer = None
         self._buffer_callbacks = []
@@ -428,7 +430,7 @@ class RichTextView (gtk.TextView):
         self.enable_spell_check(True)
 
         # signals
-        self.set_wrap_mode(gtk.WRAP_WORD)
+        self.set_wrap_mode(Gtk.WrapMode.WORD)
         self.set_property("right-margin", TEXTVIEW_MARGIN)
         self.set_property("left-margin", TEXTVIEW_MARGIN)
 
@@ -465,19 +467,19 @@ class RichTextView (gtk.TextView):
 
         # image menu
         self._image_menu = RichTextMenu()
-        self._image_menu.attach_to_widget(self, lambda w, m: None)
+        self._image_menu.attach_to_widget(self, None)
 
-        item = gtk.ImageMenuItem(gtk.STOCK_CUT)
+        item = Gtk.ImageMenuItem.new_from_stock(Gtk.STOCK_CUT, None)
         item.connect("activate", lambda w: self.emit("cut-clipboard"))
         self._image_menu.append(item)
         item.show()
 
-        item = gtk.ImageMenuItem(gtk.STOCK_COPY)
+        item = Gtk.ImageMenuItem.new_from_stock(Gtk.STOCK_COPY, None)
         item.connect("activate", lambda w: self.emit("copy-clipboard"))
         self._image_menu.append(item)
         item.show()
 
-        item = gtk.ImageMenuItem(gtk.STOCK_DELETE)
+        item = Gtk.ImageMenuItem.new_from_stock(Gtk.STOCK_DELETE, None)
 
         def func(widget):
             if self._textbuffer:
@@ -495,9 +497,9 @@ class RichTextView (gtk.TextView):
 
         # change buffer
         if textbuffer:
-            gtk.TextView.set_buffer(self, textbuffer)
+            Gtk.TextView.set_buffer(self, textbuffer)
         else:
-            gtk.TextView.set_buffer(self, self._blank_buffer)
+            Gtk.TextView.set_buffer(self, self._blank_buffer)
         self._textbuffer = textbuffer
 
         # tell new buffer we are attached
@@ -543,7 +545,7 @@ class RichTextView (gtk.TextView):
         if self._textbuffer is None:
             return
 
-        if event.keyval == gtk.keysyms.ISO_Left_Tab:
+        if event.keyval == Gdk.KEY_ISO_Left_Tab:
             # shift+tab is pressed
             it = self._textbuffer.get_iter_at_mark(
                 self._textbuffer.get_insert())
@@ -554,7 +556,7 @@ class RichTextView (gtk.TextView):
                 self.unindent()
                 return True
 
-        if event.keyval == gtk.keysyms.Tab:
+        if event.keyval == Gdk.KEY_Tab:
             # tab is pressed
             it = self._textbuffer.get_iter_at_mark(
                 self._textbuffer.get_insert())
@@ -566,7 +568,7 @@ class RichTextView (gtk.TextView):
                 self.indent()
                 return True
 
-        if event.keyval == gtk.keysyms.Delete:
+        if event.keyval == Gdk.KEY_Delete:
             # delete key pressed
 
             # TODO: make sure selection with delete does not fracture
@@ -595,22 +597,23 @@ class RichTextView (gtk.TextView):
             indent, par_type = self._textbuffer.get_indent()
             if indent > 0:
                 self.unindent()
-                self.stop_emission("backspace")
+                self.stop_emission_by_name("backspace")
 
     #==============================================
     # callbacks
 
     def on_button_press(self, widget, event):
         """Process context popup menu"""
-        if event.button == 1 and event.type == gtk.gdk._2BUTTON_PRESS:
+        if event.button == 1 and event.type == Gdk.EventType._2BUTTON_PRESS:
             # double left click
 
-            x, y = self.window_to_buffer_coords(gtk.TEXT_WINDOW_TEXT,
+            x, y = self.window_to_buffer_coords(Gtk.TextWindowType.TEXT,
                                                 int(event.x), int(event.y))
-            it = self.get_iter_at_location(x, y)
+            res = self.get_iter_at_location(x, y)
+            it = res[1] if isinstance(res, tuple) else res
 
             if self.click_iter(it):
-                self.stop_emission("button-press-event")
+                self.stop_emission_by_name("button-press-event")
 
     def click_iter(self, it=None):
         """Perfrom click action at TextIter it"""
@@ -635,9 +638,11 @@ class RichTextView (gtk.TextView):
         if not self._textbuffer:
             return
 
-        target = self.dragdrop.find_acceptable_target(drag_context.targets)
+        target_names = [t.name() for t in drag_context.list_targets()]
+        target = self.dragdrop.find_acceptable_target(target_names)
         if target:
-            textview.drag_dest_set_target_list([(target, 0, 0)])
+            textview.drag_dest_set_target_list(
+                Gtk.TargetList.new([Gtk.TargetEntry.new(target, 0, 0)]))
 
     def on_drag_data_received(self, widget, drag_context, x, y,
                               selection_data, info, eventtime):
@@ -648,7 +653,8 @@ class RichTextView (gtk.TextView):
 
         #TODO: make this pluggable.
 
-        target = self.dragdrop.find_acceptable_target(drag_context.targets)
+        target_names = [t.name() for t in drag_context.list_targets()]
+        target = self.dragdrop.find_acceptable_target(target_names)
 
         if target in MIME_IMAGES:
             # process image drop
@@ -661,11 +667,11 @@ class RichTextView (gtk.TextView):
                 self.insert_image(image)
 
                 drag_context.finish(True, True, eventtime)
-                self.stop_emission("drag-data-received")
+                self.stop_emission_by_name("drag-data-received")
 
         elif target == "text/uri-list":
             # process URI drop
-            uris = parse_utf(selection_data.data)
+            uris = parse_utf(selection_data.get_data())
 
             # remove empty lines and comments
             uris = [xx for xx in (uri.strip()
@@ -679,7 +685,7 @@ class RichTextView (gtk.TextView):
 
         elif target in MIME_HTML:
             # process html drop
-            html = parse_utf(selection_data.data)
+            html = parse_utf(selection_data.get_data())
             if target == "HTML Format":
                 # skip over headers
                 html = html[html.find("\r\n\r\n")+4:]
@@ -699,7 +705,7 @@ class RichTextView (gtk.TextView):
 
         """
         # override gtk's data get code
-        self.stop_emission("drag-data-get")
+        self.stop_emission_by_name("drag-data-get")
 
         sel = self._textbuffer.get_selection_bounds()
 
@@ -718,22 +724,33 @@ class RichTextView (gtk.TextView):
     #==================================================================
     # Copy and Paste
 
+    def _get_clipboard_targets(self, clipboard):
+        res = clipboard.wait_for_targets()
+        if isinstance(res, tuple):
+            ok, targets = res
+            if not ok or not targets:
+                return None
+            return set(t.name() for t in targets)
+        if res is None:
+            return None
+        return set(t.name() if hasattr(t, "name") else t for t in res)
+
     def _on_copy(self):
         """Callback for copy action"""
-        clipboard = self.get_clipboard(selection=CLIPBOARD_NAME)
-        self.stop_emission('copy-clipboard')
+        clipboard = self.get_clipboard(CLIPBOARD_NAME)
+        self.stop_emission_by_name('copy-clipboard')
         self.copy_clipboard(clipboard)
 
     def _on_cut(self):
         """Callback for cut action"""
-        clipboard = self.get_clipboard(selection=CLIPBOARD_NAME)
-        self.stop_emission('cut-clipboard')
+        clipboard = self.get_clipboard(CLIPBOARD_NAME)
+        self.stop_emission_by_name('cut-clipboard')
         self.cut_clipboard(clipboard, self.get_editable())
 
     def _on_paste(self):
         """Callback for paste action"""
-        clipboard = self.get_clipboard(selection=CLIPBOARD_NAME)
-        self.stop_emission('paste-clipboard')
+        clipboard = self.get_clipboard(CLIPBOARD_NAME)
+        self.stop_emission_by_name('paste-clipboard')
         self.paste_clipboard(clipboard, None, self.get_editable())
 
     def copy_clipboard(self, clipboard):
@@ -760,10 +777,10 @@ class RichTextView (gtk.TextView):
            contents[0][0] == "anchor" and \
            isinstance(contents[0][2][0], RichTextImage):
             # copy image
-            targets = [(MIME_RICHTEXT, gtk.TARGET_SAME_APP, RICHTEXT_ID)] + \
-                [("text/x-moz-url-priv", 0, RICHTEXT_ID)] + \
-                [("text/html", 0, RICHTEXT_ID)] + \
-                [(x, 0, RICHTEXT_ID) for x in MIME_IMAGES]
+            targets = [Gtk.TargetEntry.new(MIME_RICHTEXT, Gtk.TargetFlags.SAME_APP, RICHTEXT_ID)] + \
+                [Gtk.TargetEntry.new("text/x-moz-url-priv", 0, RICHTEXT_ID)] + \
+                [Gtk.TargetEntry.new("text/html", 0, RICHTEXT_ID)] + \
+                [Gtk.TargetEntry.new(x, 0, RICHTEXT_ID) for x in MIME_IMAGES]
 
             clipboard.set_with_data(targets, self._get_selection_data,
                                     self._clear_selection_data,
@@ -771,10 +788,10 @@ class RichTextView (gtk.TextView):
 
         else:
             # copy text
-            targets = [(MIME_RICHTEXT, gtk.TARGET_SAME_APP, RICHTEXT_ID)] + \
-                [("text/x-moz-url-priv", 0, RICHTEXT_ID)] + \
-                [("text/html", 0, RICHTEXT_ID)] + \
-                [(x, 0, RICHTEXT_ID) for x in MIME_TEXT]
+            targets = [Gtk.TargetEntry.new(MIME_RICHTEXT, Gtk.TargetFlags.SAME_APP, RICHTEXT_ID)] + \
+                [Gtk.TargetEntry.new("text/x-moz-url-priv", 0, RICHTEXT_ID)] + \
+                [Gtk.TargetEntry.new("text/html", 0, RICHTEXT_ID)] + \
+                [Gtk.TargetEntry.new(x, 0, RICHTEXT_ID) for x in MIME_TEXT]
 
             text = start.get_text(end)
             clipboard.set_with_data(targets, self._get_selection_data,
@@ -796,10 +813,9 @@ class RichTextView (gtk.TextView):
             return
 
         # get available targets for paste
-        targets = clipboard.wait_for_targets()
+        targets = self._get_clipboard_targets(clipboard)
         if targets is None:
             return
-        targets = set(targets)
 
         # check that insert is allowed
         it = self._textbuffer.get_iter_at_mark(self._textbuffer.get_insert())
@@ -808,23 +824,26 @@ class RichTextView (gtk.TextView):
 
         # try to paste richtext
         if MIME_RICHTEXT in targets:
-            clipboard.request_contents(MIME_RICHTEXT, self._do_paste_object)
+            clipboard.request_contents(
+                Gdk.Atom.intern(MIME_RICHTEXT, False), self._do_paste_object)
             return
 
         # try to paste html
         for mime_html in MIME_HTML:
             if mime_html in targets:
+                atom = Gdk.Atom.intern(mime_html, False)
                 if mime_html == "HTML Format":
-                    clipboard.request_contents(mime_html,
+                    clipboard.request_contents(atom,
                                                self._do_paste_html_headers)
                 else:
-                    clipboard.request_contents(mime_html, self._do_paste_html)
+                    clipboard.request_contents(atom, self._do_paste_html)
                 return
 
         # try to paste image
         for mime_image in MIME_IMAGES:
             if mime_image in targets:
-                clipboard.request_contents(mime_image, self._do_paste_image)
+                clipboard.request_contents(
+                    Gdk.Atom.intern(mime_image, False), self._do_paste_image)
                 return
 
         # paste plain text as last resort
@@ -832,12 +851,12 @@ class RichTextView (gtk.TextView):
 
     def paste_clipboard_as_text(self):
         """Callback for paste action"""
-        clipboard = self.get_clipboard(selection=CLIPBOARD_NAME)
+        clipboard = self.get_clipboard(CLIPBOARD_NAME)
 
         if not self._textbuffer:
             return
 
-        targets = clipboard.wait_for_targets()
+        targets = self._get_clipboard_targets(clipboard)
         if targets is None:
             # nothing on clipboard
             return
@@ -852,14 +871,14 @@ class RichTextView (gtk.TextView):
 
     def paste_clipboard_as_quote(self, plain_text=False):
         """Callback for paste action"""
-        clipboard = self.get_clipboard(selection=CLIPBOARD_NAME)
+        clipboard = self.get_clipboard(CLIPBOARD_NAME)
 
         quote_format = self._quote_format
 
         if not self._textbuffer:
             return
 
-        targets = clipboard.wait_for_targets()
+        targets = self._get_clipboard_targets(clipboard)
         if targets is None:
             # nothing on clipboard
             return
@@ -870,19 +889,22 @@ class RichTextView (gtk.TextView):
             return
 
         if MIME_RICHTEXT in targets:
-            selection_data = clipboard.wait_for_contents(MIME_RICHTEXT)
-            headers = parse_richtext_headers(parse_utf(selection_data.data))
+            selection_data = clipboard.wait_for_contents(
+                Gdk.Atom.intern(MIME_RICHTEXT, False))
+            headers = parse_richtext_headers(parse_utf(selection_data.get_data()))
             url = headers.get("url")
             title = headers.get("title")
         elif "text/x-moz-url-priv" in targets:
-            selection_data = clipboard.wait_for_contents("text/x-moz-url-priv")
-            url = parse_utf(selection_data.data)
+            selection_data = clipboard.wait_for_contents(
+                Gdk.Atom.intern("text/x-moz-url-priv", False))
+            url = parse_utf(selection_data.get_data())
             url = url.strip("\n\r\0")
             title = None
         elif "HTML Format" in targets:
-            selection_data = clipboard.wait_for_contents("HTML Format")
+            selection_data = clipboard.wait_for_contents(
+                Gdk.Atom.intern("HTML Format", False))
             headers = parse_ie_html_format_headers(
-                parse_utf(selection_data.data))
+                parse_utf(selection_data.get_data()))
             url = headers.get("SourceURL")
             title = None
         else:
@@ -891,15 +913,15 @@ class RichTextView (gtk.TextView):
 
         # setup variables
         if url is not None:
-            parts = urlparse.urlsplit(url)
+            parts = urllib.parse.urlsplit(url)
             url = url
             if parts.hostname:
                 host = parts.hostname
             else:
-                host = u"unknown source"
+                host = "unknown source"
         else:
-            url = u""
-            host = u"unknown source"
+            url = ""
+            host = "unknown source"
         unique = str(uuid.uuid4())
 
         if title is None:
@@ -947,7 +969,7 @@ class RichTextView (gtk.TextView):
         self._textbuffer.insert_contents(after)
         self._textbuffer.end_user_action()
 
-    def _do_paste_text(self, clipboard, text, data):
+    def _do_paste_text(self, clipboard, text, data=None):
         """Paste text into buffer"""
         if text is None:
             return
@@ -959,14 +981,14 @@ class RichTextView (gtk.TextView):
 
         self.scroll_mark_onscreen(self._textbuffer.get_insert())
 
-    def _do_paste_html(self, clipboard, selection_data, data):
+    def _do_paste_html(self, clipboard, selection_data, data=None):
         """Paste HTML into buffer"""
-        html = parse_utf(selection_data.data)
+        html = parse_utf(selection_data.get_data())
         self._paste_html(html)
 
-    def _do_paste_html_headers(self, clipboard, selection_data, data):
+    def _do_paste_html_headers(self, clipboard, selection_data, data=None):
         """Paste 'HTML Format' into buffer"""
-        html = parse_utf(selection_data.data)
+        html = parse_utf(selection_data.get_data())
         html = parse_ie_html_format(html)
         self._paste_html(html)
 
@@ -982,7 +1004,7 @@ class RichTextView (gtk.TextView):
         except Exception:
             pass
 
-    def _do_paste_image(self, clipboard, selection_data, data):
+    def _do_paste_image(self, clipboard, selection_data, data=None):
         """Paste image into buffer"""
         pixbuf = selection_data.get_pixbuf()
         image = RichTextImage()
@@ -994,7 +1016,7 @@ class RichTextView (gtk.TextView):
         self._textbuffer.end_user_action()
         self.scroll_mark_onscreen(self._textbuffer.get_insert())
 
-    def _do_paste_object(self, clipboard, selection_data, data):
+    def _do_paste_object(self, clipboard, selection_data, data=None):
         """Paste a program-specific object into buffer"""
 
         if _g_clipboard_contents is None:
@@ -1014,33 +1036,40 @@ class RichTextView (gtk.TextView):
         headers, contents, text = data
 
         _g_clipboard_contents = contents
+        target_name = selection_data.get_target().name()
 
-        if "text/x-moz-url-priv" in selection_data.target:
-            selection_data.set("text/x-moz-url-priv", 8, self._current_url)
+        if "text/x-moz-url-priv" in target_name:
+            selection_data.set(
+                Gdk.Atom.intern("text/x-moz-url-priv", False),
+                8, self._current_url.encode("utf-8"))
 
-        elif MIME_RICHTEXT in selection_data.target:
+        elif MIME_RICHTEXT in target_name:
             # set rich text
-            selection_data.set(MIME_RICHTEXT, 8, headers)
+            selection_data.set(
+                Gdk.Atom.intern(MIME_RICHTEXT, False),
+                8, headers.encode("utf-8"))
 
-        elif "text/html" in selection_data.target:
+        elif "text/html" in target_name:
             # set html
-            stream = StringIO.StringIO()
+            stream = StringIO()
             self._html_buffer.set_output(stream)
             self._html_buffer.write(contents,
                                     self._textbuffer.tag_table,
                                     partial=True,
                                     xhtml=False)
-            selection_data.set("text/html", 8, stream.getvalue())
+            selection_data.set(
+                Gdk.Atom.intern("text/html", False),
+                8, stream.getvalue().encode("utf-8"))
 
         elif len([x for x in MIME_IMAGES
-                  if x in selection_data.target]) > 0:
+                  if x in target_name]) > 0:
             # set image
             image = contents[0][2][0]
             selection_data.set_pixbuf(image.get_original_pixbuf())
 
         else:
             # set plain text
-            selection_data.set_text(text)
+            selection_data.set_text(text, -1)
 
     def _clear_selection_data(self, clipboard, data):
         """Callback for when Clipboard contents are reset"""
@@ -1106,20 +1135,20 @@ class RichTextView (gtk.TextView):
         pos = 3
 
         # insert additional menu options after paste
-        item = gtk.ImageMenuItem(stock_id=gtk.STOCK_PASTE, accel_group=None)
-        item.child.set_text(_("Paste As Plain Text"))
+        item = Gtk.ImageMenuItem.new_from_stock(Gtk.STOCK_PASTE, None)
+        item.get_child().set_text(_("Paste As Plain Text"))
         item.connect("activate", lambda item: self.paste_clipboard_as_text())
         item.show()
         menu.insert(item, pos)
 
-        item = gtk.ImageMenuItem(stock_id=gtk.STOCK_PASTE, accel_group=None)
-        item.child.set_text(_("Paste As Quote"))
+        item = Gtk.ImageMenuItem.new_from_stock(Gtk.STOCK_PASTE, None)
+        item.get_child().set_text(_("Paste As Quote"))
         item.connect("activate", lambda item: self.paste_clipboard_as_quote())
         item.show()
         menu.insert(item, pos+1)
 
-        item = gtk.ImageMenuItem(stock_id=gtk.STOCK_PASTE, accel_group=None)
-        item.child.set_text(_("Paste As Plain Text Quote"))
+        item = Gtk.ImageMenuItem.new_from_stock(Gtk.STOCK_PASTE, None)
+        item.get_child().set_text(_("Paste As Plain Text Quote"))
         item.connect(
             "activate",
             lambda item: self.paste_clipboard_as_quote(plain_text=True))
@@ -1137,7 +1166,7 @@ class RichTextView (gtk.TextView):
         # popup menu based on child widget
         if isinstance(child, RichTextImage):
             # image menu
-            self._image_menu.popup(None, None, None, button, activate_time)
+            self._image_menu.popup(None, None, None, None, button, activate_time)
             self._image_menu.show()
 
     def get_image_menu(self):
@@ -1183,7 +1212,7 @@ class RichTextView (gtk.TextView):
 
     def insert_image_from_file(self, imgfile, filename="image.png"):
         """Inserts an image from a file"""
-        pixbuf = gdk.pixbuf_new_from_file(imgfile)
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file(imgfile)
         img = RichTextImage()
         img.set_from_pixbuf(pixbuf)
         self.insert_image(img, filename)
@@ -1200,7 +1229,7 @@ class RichTextView (gtk.TextView):
 
     def parse_html(self, html):
         contents = list(self._html_buffer.read(
-            StringIO.StringIO(html), partial=True, ignore_errors=True))
+            StringIO(html), partial=True, ignore_errors=True))
 
         # scan contents
         for kind, pos, param in contents:
@@ -1351,7 +1380,7 @@ class RichTextView (gtk.TextView):
 
     def can_spell_check(self):
         """Returns True if spelling is available"""
-        return gtkspell is not None
+        return GtkSpell is not None
 
     def enable_spell_check(self, enabled=True):
         """Enables/disables spell check"""
@@ -1361,7 +1390,8 @@ class RichTextView (gtk.TextView):
         if enabled:
             if self._spell_checker is None:
                 try:
-                    self._spell_checker = gtkspell.Spell(self)
+                    self._spell_checker = GtkSpell.Checker()
+                    self._spell_checker.attach(self)
                 except Exception:
                     # unable to intialize spellcheck, abort
                     self._spell_checker = None
@@ -1494,9 +1524,9 @@ class RichTextView (gtk.TextView):
             # // PIXELS_PER_PANGO_UNIT)
             #set_text_scale(native_size / 10.0)
 
-            f = pango.FontDescription(font)
+            f = Pango.FontDescription(font)
             f.set_size(int(f.get_size() * get_text_scale()))
-            self.modify_font(f)
+            self.override_font(f)
         except:
             # TODO: think about how to handle this error
             pass
@@ -1518,15 +1548,15 @@ class RichTextView (gtk.TextView):
 
 
 # register new signals
-gobject.type_register(RichTextView)
-gobject.signal_new("modified", RichTextView, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (bool,))
-gobject.signal_new("font-change", RichTextView, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("child-activated", RichTextView, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("visit-url", RichTextView, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (str,))
+GObject.type_register(RichTextView)
+GObject.signal_new("modified", RichTextView, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (bool,))
+GObject.signal_new("font-change", RichTextView, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("child-activated", RichTextView, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("visit-url", RichTextView, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (str,))
 
 
 '''

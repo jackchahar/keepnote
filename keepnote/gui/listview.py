@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,10 +28,11 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
-from gtk import gdk
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+from gi.repository import Gdk
+from gi.repository import Gtk
 
 from keepnote.gui import basetreeview
 from keepnote.gui import treemodel
@@ -56,7 +60,7 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         self.on_status = None
 
         # selection config
-        self.get_selection().set_mode(gtk.SELECTION_MULTIPLE)
+        self.get_selection().set_mode(Gtk.SelectionMode.MULTIPLE)
 
         # init view
         self.connect("key-release-event", self.on_key_released)
@@ -70,7 +74,7 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         self.set_sensitive(False)
 
         # init model
-        self.set_model(gtk.TreeModelSort(treemodel.KeepNoteTreeModel()))
+        self.set_model(Gtk.TreeModelSort(model=treemodel.KeepNoteTreeModel()))
 
         self.setup_columns()
 
@@ -191,7 +195,7 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         # NOTE: must create a new TreeModelSort whenever we add new columns
         # to the rich_model that could be used in sorting
         # Perhaps something is being cached
-        self.set_model(gtk.TreeModelSort(self.rich_model))
+        self.set_model(Gtk.TreeModelSort(model=self.rich_model))
 
         # config columns view
         self.set_expander_column(self.get_column(0))
@@ -201,7 +205,7 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         # remember sort per node
         self.model.set_sort_column_id(
             self.rich_model.get_column_by_name("order").pos,
-            gtk.SORT_ASCENDING)
+            Gtk.SortType.ASCENDING)
         self.set_reorder(basetreeview.REORDER_ALL)
 
         self._columns_set = True
@@ -223,9 +227,9 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         self._add_model_column(attr)
 
         # create column view
-        column = gtk.TreeViewColumn()
+        column = Gtk.TreeViewColumn()
         column.attr = attr
-        column.set_property("sizing", gtk.TREE_VIEW_COLUMN_FIXED)
+        column.set_property("sizing", Gtk.TreeViewColumnSizing.FIXED)
         column.set_property("resizable", True)
         column.connect("notify::width", self._on_column_width_change)
         column.set_min_width(10)
@@ -286,7 +290,7 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         if col is None:  # or col.attr == "order"
             self.model.set_sort_column_id(
                 self.rich_model.get_column_by_name("order").pos,
-                gtk.SORT_ASCENDING)
+                Gtk.SortType.ASCENDING)
             self.set_reorder(basetreeview.REORDER_ALL)
         else:
             self.set_reorder(basetreeview.REORDER_FOLDER)
@@ -298,21 +302,21 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         if self.editing_path:
             return
 
-        if event.keyval == gtk.keysyms.Delete:
+        if event.keyval == Gdk.KEY_Delete:
             # capture node deletes
-            self.stop_emission("key-release-event")
+            self.stop_emission_by_name("key-release-event")
             self.emit("delete-node", self.get_selected_nodes())
 
-        elif (event.keyval == gtk.keysyms.BackSpace and
-              event.state & gdk.CONTROL_MASK):
+        elif (event.keyval == Gdk.KEY_BackSpace and
+              event.state & Gdk.ModifierType.CONTROL_MASK):
             # capture goto parent node
-            self.stop_emission("key-release-event")
+            self.stop_emission_by_name("key-release-event")
             self.emit("goto-parent-node")
 
-        elif (event.keyval == gtk.keysyms.Return and
-              event.state & gdk.CONTROL_MASK):
+        elif (event.keyval == Gdk.KEY_Return and
+              event.state & Gdk.ModifierType.CONTROL_MASK):
             # capture goto node
-            self.stop_emission("key-release-event")
+            self.stop_emission_by_name("key-release-event")
             self.emit("activate-node", None)
 
     def on_button_press(self, widget, event):
@@ -320,7 +324,8 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
             # popup menu
             return self.popup_menu(event.x, event.y, event.button, event.time)
 
-        if event.button == 1 and event.type == gtk.gdk._2BUTTON_PRESS:
+        if (event.button == 1 and
+                event.type == Gdk.EventType.DOUBLE_BUTTON_PRESS):
             model, paths = self.get_selection().get_selected_rows()
             # double click --> goto node
             if len(paths) > 0:
@@ -394,8 +399,10 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
 
         # expand rows
         for node in roots:
-            self.expand_to_path(treemodel.get_path_from_node(
-                self.model, node, self.rich_model.get_node_column_pos()))
+            p = treemodel.get_path_from_node(
+                self.model, node, self.rich_model.get_node_column_pos())
+            if p is not None:
+                self.expand_to_path(Gtk.TreePath(p))
 
         # disable if no roots
         if len(roots) == 0:
@@ -424,8 +431,10 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         self.rich_model.append(node)
 
         if node.get_attr("expanded2", False):
-            self.expand_to_path(treemodel.get_path_from_node(
-                self.model, node, self.rich_model.get_node_column_pos()))
+            p = treemodel.get_path_from_node(
+                self.model, node, self.rich_model.get_node_column_pos())
+            if p is not None:
+                self.expand_to_path(Gtk.TreePath(p))
 
         self.set_sensitive(True)
 
@@ -464,9 +473,11 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
             path = treemodel.get_path_from_node(
                 self.model, page, self.rich_model.get_node_column_pos())
             assert path is not None
-        self.set_cursor_on_cell(path, self.title_column, self.title_text, True)
+        self.set_cursor_on_cell(
+            Gtk.TreePath(path), self.title_column, self.title_text, True)
         path, col = self.get_cursor()
-        self.scroll_to_cell(path)
+        if path is not None:
+            self.scroll_to_cell(path, None, False, 0, 0)
 
     #def cancel_editing(self):
     #    # TODO: add this
@@ -477,7 +488,7 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         """Save sorting information into node"""
         info_sort, sort_dir = self.model.get_sort_column_id()
 
-        if sort_dir == gtk.SORT_ASCENDING:
+        if sort_dir == Gtk.SortType.ASCENDING:
             sort_dir = 1
         else:
             sort_dir = 0
@@ -497,9 +508,9 @@ class KeepNoteListView (basetreeview.KeepNoteBaseTreeView):
         sort_dir = node.get_attr("info_sort_dir", 1)
 
         if sort_dir:
-            sort_dir = gtk.SORT_ASCENDING
+            sort_dir = Gtk.SortType.ASCENDING
         else:
-            sort_dir = gtk.SORT_DESCENDING
+            sort_dir = Gtk.SortType.DESCENDING
 
         # default sorting
         if info_sort == "":

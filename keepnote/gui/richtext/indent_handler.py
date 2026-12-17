@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -27,14 +30,17 @@
 from .textbuffer_tools import \
     move_to_start_of_line, \
     move_to_end_of_line, \
-    paragraph_iter
+    paragraph_iter, \
+    get_paragraphs_selected
 from .richtext_tags import RichTextIndentTag
 from .richtextbasebuffer import get_paragraph
-from textbuffer_tools import get_paragraphs_selected
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
 
 
 # string for bullet points
-BULLET_STR = u"\u2022 "
+BULLET_STR = "\u2022 "
 
 
 #=============================================================================
@@ -292,7 +298,7 @@ class IndentHandler (object):
             it = pos.copy()
             it.forward_char()
             while True:
-                match = it.forward_search(BULLET_STR, 0, par_end)
+                match = it.forward_search(BULLET_STR, Gtk.TextSearchFlags(0), par_end)
                 if not match:
                     it.backward_char()
                     pos, par_end = get_paragraph(it)

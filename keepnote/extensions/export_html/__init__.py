@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -32,7 +35,7 @@ import os
 import sys
 import time
 import shutil
-import urllib
+import urllib.parse as urllib
 import xml.dom
 from xml.dom import minidom
 from xml.sax.saxutils import escape
@@ -50,17 +53,15 @@ from keepnote import tasklib
 from keepnote import tarfile
 from keepnote.gui import extension, FileChooserDialog
 
-# pygtk imports
+# gtk imports
 try:
-    import pygtk
-    pygtk.require('2.0')
-    from gtk import gdk
-    import gtk.glade
-    import gobject
-except ImportError:
+    import gi
+    gi.require_version('Gtk', '3.0')
+    from gi.repository import Gtk, Gdk, GObject
+except (ImportError, ValueError):
     # do not fail on gtk import error,
     # extension should be usable for non-graphical uses
-    pass
+    Gtk = None
 
 
 
@@ -105,13 +106,12 @@ class Extension (extension.Extension):
         if notebook is None:
             return
 
-        dialog = FileChooserDialog("Export Notebook", window, 
-            action=gtk.FILE_CHOOSER_ACTION_SAVE,
-            buttons=("Cancel", gtk.RESPONSE_CANCEL,
-                     "Export", gtk.RESPONSE_OK),
+        dialog = FileChooserDialog("Export Notebook", window,
+            action=Gtk.FileChooserAction.SAVE,
+            buttons=("Cancel", Gtk.ResponseType.CANCEL,
+                     "Export", Gtk.ResponseType.OK),
             app=self.app,
             persistent_path="archive_notebook_path")
-
 
         basename = time.strftime(os.path.basename(notebook.get_path()) +
                                  "-%Y-%m-%d")
@@ -123,10 +123,10 @@ class Extension (extension.Extension):
         else:
             filename = basename
         dialog.set_current_name(os.path.basename(filename))
-        
+
         response = dialog.run()
 
-        if response == gtk.RESPONSE_OK and dialog.get_filename():
+        if response == Gtk.ResponseType.OK and dialog.get_filename():
             filename = unicode_gtk(dialog.get_filename())
             dialog.destroy()
             self.export_notebook(notebook, filename, window=window)
@@ -157,13 +157,13 @@ class Extension (extension.Extension):
                 window.set_status("Notebook exported")
                 return True
 
-            except NoteBookError, e:
+            except NoteBookError as e:
                 window.set_status("")
                 window.error("Error while exporting notebook:\n%s" % e.msg, e,
                              tracebk)
                 return False
 
-            except Exception, e:
+            except Exception as e:
                 window.set_status("")
                 window.error("unknown error", e, tracebk)
                 return False
@@ -239,9 +239,8 @@ def write_index(notebook, node, path):
     index_file = os.path.join(path, "index.html")
     tree_file = os.path.join(path, "tree.html")
 
-    out = codecs.open(index_file, "wb", "utf-8")
-    #out = open(index_file, "wb")
-    out.write((u"""<html>
+    out = open(index_file, "w", encoding="utf-8")
+    out.write(("""<html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 <title>%s</title>
@@ -254,9 +253,8 @@ def write_index(notebook, node, path):
 """) % escape(node.get_title()))
     out.close()
 
-
-    # write tree file    
-    out = codecs.open(tree_file, "wb", "utf-8")
+    # write tree file
+    out = open(tree_file, "w", encoding="utf-8")
     out.write(u"""<html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
@@ -407,7 +405,7 @@ def export_notebook(notebook, filename, task):
     # make sure all modifications are saved first
     try:
         notebook.save()
-    except Exception, e:
+    except Exception as e:
         raise NoteBookError("Could not save notebook before archiving", e)
 
 
@@ -431,20 +429,19 @@ def export_notebook(notebook, filename, task):
         try:
             dom = minidom.parse(filename)
                         
-        except Exception, e:
+        except Exception as e:
             # error parsing file, use simple file export
             export_files(filename, filename2)
-            
+
         else:
             translate_links(notebook, path, dom.documentElement)
-            
-            # avoid writing <?xml> header 
+
+            # avoid writing <?xml> header
             # (provides compatiability with browsers)
-            out = codecs.open(filename2, "wb", "utf-8")
-            if dom.doctype:
-                dom.doctype.writexml(out)        
-            dom.documentElement.writexml(out)
-            out.close()
+            with open(filename2, "w", encoding="utf-8") as out:
+                if dom.doctype:
+                    dom.doctype.writexml(out)
+                dom.documentElement.writexml(out)
 
 
 

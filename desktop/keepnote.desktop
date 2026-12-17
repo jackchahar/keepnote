@@ -1,10 +1,12 @@
+# Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar <jackchahar59@gmail.com> (December 2026),
+# based on original KeepNote.
 [Desktop Entry]
 Encoding=UTF-8
 Type=Application
 Name=KeepNote
 GenericName=Note-taking Application
 GenericName[sk]=Program na správu poznámok
-Comment=Note-taking Application
+Comment=Note-taking Application (Python 3 / GTK 3 Edition - Maintained by Jack Chahar <jackchahar59@gmail.com>, December 2026)
 Comment[sk]=Program na správu poznámok
 Icon=keepnote
 Exec=keepnote %f

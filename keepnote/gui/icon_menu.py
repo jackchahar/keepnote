@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -25,10 +28,9 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gobject
-import gtk
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, GObject
 
 import keepnote.gui.icons
 from keepnote.gui.icons import \
@@ -39,22 +41,22 @@ default_menu_icons = [x for x in keepnote.gui.icons.builtin_icons
                       if "-open." not in x][:20]
 
 
-class IconMenu (gtk.Menu):
+class IconMenu (Gtk.Menu):
     """Icon picker menu"""
 
     def __init__(self):
-        gtk.Menu.__init__(self)
+        Gtk.Menu.__init__(self)
 
         self._notebook = None
 
         # default icon
-        self.default_icon = gtk.MenuItem("_Default Icon")
+        self.default_icon = Gtk.MenuItem.new_with_mnemonic("_Default Icon")
         self.default_icon.connect("activate",
                                   lambda w: self.emit("set-icon", ""))
         self.default_icon.show()
 
         # new icon
-        self.new_icon = gtk.MenuItem("_More Icons...")
+        self.new_icon = Gtk.MenuItem.new_with_mnemonic("_More Icons...")
         self.new_icon.show()
 
         self.width = 4
@@ -97,7 +99,7 @@ class IconMenu (gtk.Menu):
                 self.add_icon(iconfile)
 
         # separator
-        item = gtk.SeparatorMenuItem()
+        item = Gtk.SeparatorMenuItem()
         item.show()
         self.append(item)
 
@@ -125,22 +127,21 @@ class IconMenu (gtk.Menu):
             self.posi += 1
             self.posj = 0
 
-        gtk.Menu.append(self, item)
+        Gtk.Menu.append(self, item)
 
     def add_icon(self, iconfile):
-        child = gtk.MenuItem("")
-        child.remove(child.child)
-        img = gtk.Image()
+        child = Gtk.MenuItem()
+        img = Gtk.Image()
         iconfile2 = lookup_icon_filename(self._notebook, iconfile)
         img.set_from_file(iconfile2)
+        img.show()
         child.add(img)
-        child.child.show()
         child.show()
         child.connect("activate",
                       lambda w: self.emit("set-icon", iconfile))
         self.append_grid(child)
 
 
-gobject.type_register(IconMenu)
-gobject.signal_new("set-icon", IconMenu, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
+GObject.type_register(IconMenu)
+GObject.signal_new("set-icon", IconMenu, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))

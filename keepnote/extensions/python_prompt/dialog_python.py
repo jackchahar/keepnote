@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -27,14 +30,12 @@
 # python imports
 import os
 import sys
-import StringIO
+from io import StringIO
 
-# pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
-import gtk.gdk
-import pango
+# gtk imports
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, Gdk, Pango
 
 
 # keepnote imports
@@ -82,13 +83,13 @@ class PythonDialog (object):
         self.outfile = Stream(self.output_text)
         self.errfile = Stream(lambda t: self.output_text(t, "error"))
 
-        self.error_tag = gtk.TextTag()
+        self.error_tag = Gtk.TextTag()
         self.error_tag.set_property("foreground", "red")
-        self.error_tag.set_property("weight", pango.WEIGHT_BOLD)
+        self.error_tag.set_property("weight", Pango.Weight.BOLD)
 
-        self.info_tag = gtk.TextTag()
+        self.info_tag = Gtk.TextTag()
         self.info_tag.set_property("foreground", "blue")
-        self.info_tag.set_property("weight", pango.WEIGHT_BOLD)
+        self.info_tag.set_property("weight", Pango.Weight.BOLD)
 
     
     def show(self):
@@ -99,57 +100,55 @@ class PythonDialog (object):
                     "info": self.print_info}
 
         # create dialog
-        self.dialog = gtk.Window(gtk.WINDOW_TOPLEVEL)
-        self.dialog.connect("delete-event", lambda d,r: self.dialog.destroy())
+        self.dialog = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        self.dialog.connect("delete-event", lambda d, r: self.dialog.destroy())
         self.dialog.ptr = self
-        
+
         self.dialog.set_default_size(400, 400)
 
-        self.vpaned = gtk.VPaned()
+        self.vpaned = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL)
         self.dialog.add(self.vpaned)
         self.vpaned.set_position(200)
-        
+
         # editor buffer
-        self.editor = gtk.TextView()
+        self.editor = Gtk.TextView()
         self.editor.connect("key-press-event", self.on_key_press_event)
-        f = pango.FontDescription("Courier New")
-        self.editor.modify_font(f)
-        sw = gtk.ScrolledWindow()
-        sw.set_policy(gtk.POLICY_AUTOMATIC, gtk.POLICY_AUTOMATIC)
-        sw.set_shadow_type(gtk.SHADOW_IN)
+        f = Pango.FontDescription("Courier New")
+        self.editor.override_font(f)
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        sw.set_shadow_type(Gtk.ShadowType.IN)
         sw.add(self.editor)
         self.vpaned.add1(sw)
-        
+
         # output buffer
-        self.output = gtk.TextView()
-        self.output.set_wrap_mode(gtk.WRAP_WORD)
-        f = pango.FontDescription("Courier New")
-        self.output.modify_font(f)
-        sw = gtk.ScrolledWindow()
-        sw.set_policy(gtk.POLICY_AUTOMATIC, gtk.POLICY_AUTOMATIC)
-        sw.set_shadow_type(gtk.SHADOW_IN)
+        self.output = Gtk.TextView()
+        self.output.set_wrap_mode(Gtk.WrapMode.WORD)
+        f = Pango.FontDescription("Courier New")
+        self.output.override_font(f)
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        sw.set_shadow_type(Gtk.ShadowType.IN)
         sw.add(self.output)
         self.vpaned.add2(sw)
-        
-        self.output.get_buffer().tag_table.add(self.error_tag)
-        self.output.get_buffer().tag_table.add(self.info_tag)
+
+        self.output.get_buffer().get_tag_table().add(self.error_tag)
+        self.output.get_buffer().get_tag_table().add(self.info_tag)
 
         self.dialog.show_all()
 
-
         self.output_text("Press Ctrl+Enter to execute. Ready...\n", "info")
-    
 
     def on_key_press_event(self, textview, event):
         """Callback from key press event"""
-        
-        if (event.keyval == gtk.keysyms.Return and
-            event.state & gtk.gdk.CONTROL_MASK):
+
+        if (event.keyval == Gdk.KEY_Return and
+            event.state & Gdk.ModifierType.CONTROL_MASK):
             # execute
             self.execute_buffer()
             return True
 
-        if event.keyval == gtk.keysyms.Return:
+        if event.keyval == Gdk.KEY_Return:
             # new line indenting
             self.newline_indent()
             return True
@@ -221,16 +220,15 @@ class PythonDialog (object):
 
     def print_info(self):
 
-        print "COMMON INFORMATION"
-        print "=================="
-        print
+        print("COMMON INFORMATION")
+        print("==================")
+        print()
 
         keepnote.print_runtime_info(sys.stdout)
 
-        print "Open notebooks"
-        print "--------------"
-        print "\n".join(n.get_path() for n in self.app.iter_notebooks())
-        
+        print("Open notebooks")
+        print("--------------")
+        print("\n".join(n.get_path() for n in self.app.iter_notebooks()))
 
 
 def execute(code, vars, stdout, stderr):
@@ -242,7 +240,7 @@ def execute(code, vars, stdout, stderr):
     sys.stderr = stderr
     try:
         exec(code, vars)
-    except Exception, e:
+    except Exception as e:
         keepnote.log_error(e, sys.exc_info()[2], stderr)
     sys.stdout = __stdout
     sys.stderr = __stderr

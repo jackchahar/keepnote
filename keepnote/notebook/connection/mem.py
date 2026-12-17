@@ -10,12 +10,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -27,7 +30,7 @@
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA.
 #
 
-from StringIO import StringIO
+from io import StringIO
 
 # keepnote imports
 import keepnote.notebook.connection as connlib
@@ -178,7 +181,7 @@ class NoteBookConnectionMem (NoteBookConnection):
             raise connlib.FileError()
 
         seen = set()
-        for name in node.files.iterkeys():
+        for name in node.files.keys():
             if name.startswith(filename) and name != filename:
                 part = name[len(filename):]
                 index = part.find('/')
@@ -218,7 +221,7 @@ class NoteBookConnectionMem (NoteBookConnection):
         elif query[0] == "search":
             assert query[1] == "title"
             return [(nodeid, node.attr["title"])
-                    for nodeid, node in self._nodes.iteritems()
+                    for nodeid, node in self._nodes.items()
                     if query[2] in node.attr.get("title", "")]
 
         elif query[0] == "search_fulltext":

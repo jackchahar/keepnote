@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -28,11 +31,9 @@
 import os
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gobject
-import gtk
-import gtk.glade
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, GdkPixbuf, GLib
 
 # keepnote imports
 import keepnote
@@ -50,11 +51,12 @@ _ = keepnote.translate
 def browse_file(parent, title, filename=None):
     """Callback for selecting file browser"""
 
-    dialog = gtk.FileChooserDialog(
-        title, parent,
-        action=gtk.FILE_CHOOSER_ACTION_OPEN,
-        buttons=(_("Cancel"), gtk.RESPONSE_CANCEL,
-                 _("Open"), gtk.RESPONSE_OK))
+    dialog = Gtk.FileChooserDialog(
+        title=title, parent=parent,
+        action=Gtk.FileChooserAction.OPEN)
+    dialog.add_buttons(
+        _("Cancel"), Gtk.ResponseType.CANCEL,
+        _("Open"), Gtk.ResponseType.OK)
     dialog.set_transient_for(parent)
     dialog.set_modal(True)
 
@@ -64,7 +66,7 @@ def browse_file(parent, title, filename=None):
 
     response = dialog.run()
 
-    if response == gtk.RESPONSE_OK and dialog.get_filename():
+    if response == Gtk.ResponseType.OK and dialog.get_filename():
         filename = unicode_gtk(dialog.get_filename())
     else:
         filename = None
@@ -88,28 +90,29 @@ class NodeIconDialog (object):
         self.main_window = window
         self.node = node
 
-        self.xml = gtk.glade.XML(
+        self.xml = Gtk.Builder()
+        self.xml.set_translation_domain(keepnote.GETTEXT_DOMAIN)
+        self.xml.add_objects_from_file(
             keepnote.gui.get_resource("rc", "keepnote.glade"),
-            "node_icon_dialog",
-            keepnote.GETTEXT_DOMAIN)
-        self.dialog = self.xml.get_widget("node_icon_dialog")
-        self.xml.signal_autoconnect(self)
+            ["node_icon_dialog"])
+        self.dialog = self.xml.get_object("node_icon_dialog")
+        self.xml.connect_signals(self)
         self.dialog.connect("close", lambda w:
-                            self.dialog.response(gtk.RESPONSE_CANCEL))
+                            self.dialog.response(Gtk.ResponseType.CANCEL))
         self.dialog.set_transient_for(self.main_window)
 
-        self.icon_entry = self.xml.get_widget("icon_entry")
-        self.icon_open_entry = self.xml.get_widget("icon_open_entry")
-        self.icon_image = self.xml.get_widget("icon_image")
-        self.icon_open_image = self.xml.get_widget("icon_open_image")
+        self.icon_entry = self.xml.get_object("icon_entry")
+        self.icon_open_entry = self.xml.get_object("icon_open_entry")
+        self.icon_image = self.xml.get_object("icon_image")
+        self.icon_open_image = self.xml.get_object("icon_open_image")
 
-        self.standard_iconview = self.xml.get_widget("standard_iconview")
-        self.notebook_iconview = self.xml.get_widget("notebook_iconview")
-        self.quick_iconview = self.xml.get_widget("quick_pick_iconview")
+        self.standard_iconview = self.xml.get_object("standard_iconview")
+        self.notebook_iconview = self.xml.get_object("notebook_iconview")
+        self.quick_iconview = self.xml.get_object("quick_pick_iconview")
 
-        self.standard_iconlist = gtk.ListStore(gtk.gdk.Pixbuf, str)
-        self.notebook_iconlist = gtk.ListStore(gtk.gdk.Pixbuf, str)
-        self.quick_iconlist = gtk.ListStore(gtk.gdk.Pixbuf, str)
+        self.standard_iconlist = Gtk.ListStore(GdkPixbuf.Pixbuf, str)
+        self.notebook_iconlist = Gtk.ListStore(GdkPixbuf.Pixbuf, str)
+        self.quick_iconlist = Gtk.ListStore(GdkPixbuf.Pixbuf, str)
 
         self.iconviews = [
             self.standard_iconview,
@@ -142,15 +145,15 @@ class NodeIconDialog (object):
         icon_file = None
         icon_open_file = None
 
-        if response == gtk.RESPONSE_OK:
+        if response == Gtk.ResponseType.OK:
             # icon filenames
             icon_file = unicode_gtk(self.icon_entry.get_text())
             icon_open_file = unicode_gtk(self.icon_open_entry.get_text())
 
-            if icon_file.strip() == u"":
-                icon_file = u""
-            if icon_open_file.strip() == u"":
-                icon_open_file = u""
+            if icon_file.strip() == "":
+                icon_file = ""
+            if icon_open_file.strip() == "":
+                icon_open_file = ""
 
         self.dialog.destroy()
 
@@ -185,7 +188,7 @@ class NodeIconDialog (object):
             if filename:
                 try:
                     pixbuf = keepnote.gui.get_pixbuf(filename)
-                except gobject.GError:
+                except GLib.GError:
                     continue
                 list.append((pixbuf, iconfile))
 

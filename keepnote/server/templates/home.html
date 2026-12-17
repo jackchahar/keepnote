@@ -1,1 +1,198 @@
-<html></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KeepNote</title>
+  <link rel="icon" type="image/png" href="/images/keepnote-16x16.png" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="keepnote-app">
+    <!-- Menubar -->
+    <div class="menubar" role="menubar">
+      <div class="menu-item" data-menu="file">
+        <button class="menu-trigger" type="button">File</button>
+        <div class="menu-dropdown">
+          <button type="button" id="menu-new-page">New Page</button>
+          <button type="button" id="menu-new-folder">New Folder</button>
+          <hr />
+          <button type="button" id="menu-save">Save Notebook</button>
+          <button type="button" id="menu-export-html">Export Current Note (HTML)</button>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="edit">
+        <button class="menu-trigger" type="button">Edit</button>
+        <div class="menu-dropdown">
+          <button type="button" data-cmd="undo">Undo</button>
+          <button type="button" data-cmd="redo">Redo</button>
+          <hr />
+          <button type="button" id="menu-rename">Rename Note</button>
+          <button type="button" id="menu-delete">Move to Trash / Delete</button>
+        </div>
+      </div>
+      <div class="menu-item" data-menu="view">
+        <button class="menu-trigger" type="button">View</button>
+        <div class="menu-dropdown">
+          <button type="button" id="menu-layout-vertical">Vertical Layout (3-Pane)</button>
+          <button type="button" id="menu-layout-horizontal">Horizontal Layout</button>
+        </div>
+      </div>
+      <div class="menu-spacer"></div>
+      <div class="search-bar">
+        <input id="search-input" type="search" placeholder="Search notes..." aria-label="Search notes" />
+        <button id="search-clear" type="button" title="Clear search" style="display:none;">&times;</button>
+      </div>
+    </div>
+
+    <!-- Main Toolbar -->
+    <div class="toolbar">
+      <button type="button" class="tool-btn" id="btn-new-folder" title="New Folder">
+        <img src="/images/folder-new.png" alt="New Folder" />
+      </button>
+      <button type="button" class="tool-btn" id="btn-new-page" title="New Page">
+        <img src="/images/note-new.png" alt="New Page" />
+      </button>
+      <button type="button" class="tool-btn" id="btn-save" title="Save">
+        <img src="/images/save.png" alt="Save" />
+      </button>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool-btn" data-cmd="undo" title="Undo">
+        <img src="/images/undo.png" alt="Undo" />
+      </button>
+      <button type="button" class="tool-btn" data-cmd="redo" title="Redo">
+        <img src="/images/redo.png" alt="Redo" />
+      </button>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool-btn" data-cmd="bold" title="Bold">
+        <img src="/images/bold.png" alt="Bold" />
+      </button>
+      <button type="button" class="tool-btn" data-cmd="italic" title="Italic">
+        <img src="/images/italic.png" alt="Italic" />
+      </button>
+      <button type="button" class="tool-btn" data-cmd="underline" title="Underline">
+        <img src="/images/underline.png" alt="Underline" />
+      </button>
+      <button type="button" class="tool-btn" data-cmd="strikeThrough" title="Strike">
+        <img src="/images/strike.png" alt="Strike" />
+      </button>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool-btn" data-cmd="insertUnorderedList" title="Bullet List">
+        <img src="/images/bullet.png" alt="Bullet List" />
+      </button>
+      <button type="button" class="tool-btn" data-cmd="outdent" title="Indent Less">
+        <img src="/images/indent-less.png" alt="Indent Less" />
+      </button>
+      <button type="button" class="tool-btn" data-cmd="indent" title="Indent More">
+        <img src="/images/indent-more.png" alt="Indent More" />
+      </button>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool-btn" data-cmd="justifyLeft" title="Align Left">
+        <img src="/images/alignleft.png" alt="Align Left" />
+      </button>
+      <button type="button" class="tool-btn" data-cmd="justifyCenter" title="Align Center">
+        <img src="/images/aligncenter.png" alt="Align Center" />
+      </button>
+      <button type="button" class="tool-btn" data-cmd="justifyRight" title="Align Right">
+        <img src="/images/alignright.png" alt="Align Right" />
+      </button>
+      <button type="button" class="tool-btn" data-cmd="justifyFull" title="Justify">
+        <img src="/images/alignjustify.png" alt="Justify" />
+      </button>
+      <span class="tool-sep"></span>
+      <label class="tool-btn color-btn" title="Text Color">
+        <img src="/images/color.png" alt="Text Color" />
+        <input type="color" id="btn-color-picker" value="#000000" />
+      </label>
+      <button type="button" class="tool-btn" id="btn-insert-link" title="Insert Link">
+        <img src="/images/link.png" alt="Insert Link" />
+      </button>
+      <span class="tool-sep"></span>
+      <button type="button" class="tool-btn" id="btn-delete" title="Move to Trash / Delete">
+        <img src="/images/trash.png" alt="Delete" />
+      </button>
+    </div>
+
+    <!-- Three-Pane Workspace -->
+    <div class="workspace" id="workspace">
+      <!-- Left Pane: TreeView -->
+      <aside class="pane tree-pane" id="tree-pane">
+        <div class="pane-header">
+          <span>Notebook</span>
+        </div>
+        <div class="tree-container" id="tree-container" role="tree"></div>
+      </aside>
+
+      <div class="splitter splitter-v" id="splitter-v"></div>
+
+      <!-- Right Area: ListView + Editor -->
+      <section class="right-area" id="right-area">
+        <!-- Top-Right Pane: ListView -->
+        <div class="pane list-pane" id="list-pane">
+          <table class="list-table" id="list-table">
+            <thead>
+              <tr>
+                <th data-sort="title">Title</th>
+                <th data-sort="created_time" class="col-date">Created</th>
+                <th data-sort="modified_time" class="col-date">Modified</th>
+              </tr>
+            </thead>
+            <tbody id="list-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="splitter splitter-h" id="splitter-h"></div>
+
+        <!-- Bottom-Right Pane: Editor -->
+        <div class="pane editor-pane" id="editor-pane">
+          <div class="editor-titlebar">
+            <img id="editor-node-icon" src="/images/node_icons/note.png" alt="" />
+            <input id="editor-title" type="text" placeholder="Note title" />
+            <button type="button" id="btn-change-icon" class="small-btn" title="Change Icon">Icon</button>
+            <span class="save-indicator" id="save-indicator">Saved</span>
+          </div>
+          <div class="editor-body-wrap">
+            <div id="editor-content" class="editor-content" contenteditable="true" spellcheck="true"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Statusbar -->
+    <footer class="statusbar">
+      <span id="status-path">My notes</span>
+      <span id="status-count"></span>
+    </footer>
+  </div>
+
+  <!-- Icon Picker Modal -->
+  <div class="modal-backdrop" id="icon-modal" style="display:none;">
+    <div class="modal">
+      <div class="modal-header">
+        <strong>Choose Node Icon</strong>
+        <button type="button" id="icon-modal-close">&times;</button>
+      </div>
+      <div class="icon-grid" id="icon-grid"></div>
+    </div>
+  </div>
+
+  <!-- Link Modal -->
+  <div class="modal-backdrop" id="link-modal" style="display:none;">
+    <div class="modal">
+      <div class="modal-header">
+        <strong>Insert Link</strong>
+        <button type="button" id="link-modal-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label>URL or Note ID (e.g. https://... or nbk:///nodeid)</label>
+        <input type="text" id="link-url-input" placeholder="https://example.com" />
+        <div class="modal-actions">
+          <button type="button" id="link-apply-btn">Insert</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

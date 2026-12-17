@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -27,7 +30,7 @@
 # python imports
 import sys
 import re
-from HTMLParser import HTMLParser
+from html.parser import HTMLParser
 from xml.sax.saxutils import escape
 
 # keepnote imports
@@ -77,7 +80,7 @@ HTML_HEADER = """<html>
 """
 HTML_FOOTER = "</body></html>"
 
-BULLET_STR = u"\u2022 "
+BULLET_STR = "\u2022 "
 
 JUSTIFY_VALUES = set([
     "left",
@@ -388,7 +391,7 @@ class LiHtmlTagDom (HtmlTagDom):
         self.kind = kind
 
 
-class HtmlError (StandardError):
+class HtmlError (Exception):
     """Error for HTML parsing"""
     pass
 
@@ -825,7 +828,7 @@ class HtmlBuffer (HTMLParser):
     """Read and write HTML for a RichTextBuffer"""
 
     def __init__(self, out=None):
-        HTMLParser.__init__(self)
+        HTMLParser.__init__(self, convert_charrefs=False)
 
         self._out = out
         self._mod_tags = "biu"
@@ -924,7 +927,7 @@ class HtmlBuffer (HTMLParser):
             self.feed(infile.read())
             self.close()
 
-        except Exception, e:
+        except Exception as e:
             log_error(e, sys.exc_info()[2])
             # reraise error if not ignored
             self.close()
@@ -1107,7 +1110,7 @@ class HtmlBuffer (HTMLParser):
         else:
             self._out.write(HTML_HEADER)
         if title:
-            self._out.write(u"<title>%s</title>\n" % escape(title))
+            self._out.write("<title>%s</title>\n" % escape(title))
         self._out.write("</head><body>")
 
     def _write_footer(self, xhtml=True):

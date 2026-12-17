@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -27,15 +30,15 @@
 
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gobject
-import gtk
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import GObject
+from gi.repository import Gtk
 
 
 def get_path_from_node(model, node, node_col):
     """
-    Determine the path of a NoteBookNode 'node' in a gtk.TreeModel 'model'
+    Determine the path of a NoteBookNode 'node' in a Gtk.TreeModel 'model'
     """
 
     # NOTE: I must make no assumptions about the type of the model
@@ -64,7 +67,7 @@ def get_path_from_node(model, node, node_col):
 
     # walk back down and record path
     path = [root_set[node]]
-    it = model.get_iter(tuple(path))
+    it = model.get_iter(Gtk.TreePath(tuple(path)))
     for node in reversed(node_path):
         child = model.iter_children(it)
         i = 0
@@ -101,7 +104,7 @@ def iter_children(model, it):
         node = model.iter_next(node)
 
 
-class BaseTreeModel (gtk.GenericTreeModel):
+class BaseTreeModel (GObject.GObject, Gtk.TreeModel):
     """
     TreeModel that wraps a subset of a NoteBook
 
@@ -109,11 +112,16 @@ class BaseTreeModel (gtk.GenericTreeModel):
     """
 
     def __init__(self, roots=[]):
-        gtk.GenericTreeModel.__init__(self)
-        self.set_property("leak-references", False)
+        GObject.GObject.__init__(self)
+
+        self._stamp = 1
+        self._id_to_node = {}
+        self._node_to_id = {}
+        self._next_id = 1
 
         self._notebook = None
         self._roots = []
+        self._root_set = {}
         self._master_node = None
         self._nested = True
 
@@ -188,14 +196,24 @@ class BaseTreeModel (gtk.GenericTreeModel):
         """Set the column that contains nodes"""
         self._node_column = col
 
-    if gtk.gtk_version < (2, 10):
-        # NOTE: not available in pygtk 2.8?
+    def create_tree_iter(self, node):
+        if node is None:
+            return None
+        nid = self._node_to_id.get(node)
+        if nid is None:
+            nid = self._next_id
+            self._next_id += 1
+            self._node_to_id[node] = nid
+            self._id_to_node[nid] = node
+        it = Gtk.TreeIter()
+        it.stamp = self._stamp
+        it.user_data = nid
+        return it
 
-        def create_tree_iter(self, node):
-            return self.get_iter(self.on_get_path(node))
-
-        def get_user_data(self, it):
-            return self.on_get_iter(self.get_path(it))
+    def get_user_data(self, it):
+        if it is None or it.user_data is None:
+            return None
+        return self._id_to_node.get(it.user_data)
 
     #================================
     # master nodes and root nodes
@@ -219,11 +237,13 @@ class BaseTreeModel (gtk.GenericTreeModel):
 
     def clear(self):
         """Clear all rows from model"""
-        for i in xrange(len(self._roots)-1, -1, -1):
-            self.row_deleted((i,))
+        for i in range(len(self._roots)-1, -1, -1):
+            self.row_deleted(Gtk.TreePath((i,)))
 
         self._roots = []
         self._root_set = {}
+        self._id_to_node.clear()
+        self._node_to_id.clear()
 
     def set_root_nodes(self, roots=[]):
         """Set the root nodes of the model"""
@@ -247,9 +267,10 @@ class BaseTreeModel (gtk.GenericTreeModel):
         self._root_set[node] = index
         self._roots.append(node)
         rowref = self.create_tree_iter(node)
-        self.row_inserted((index,), rowref)
-        self.row_has_child_toggled((index,), rowref)
-        self.row_has_child_toggled((index,), rowref)
+        treepath = Gtk.TreePath((index,))
+        self.row_inserted(treepath, rowref)
+        self.row_has_child_toggled(treepath, rowref)
+        self.row_has_child_toggled(treepath, rowref)
 
     #==============================
     # notebook callbacks
@@ -278,28 +299,31 @@ class BaseTreeModel (gtk.GenericTreeModel):
             elif act == "changed-recurse":
                 try:
                     path = self.on_get_path(node)
-                except:
+                except Exception:
                     continue  # node is not part of model, ignore it
                 rowref = self.create_tree_iter(node)
                 # TODO: is it ok to create rowref before row_deleted?
 
-                self.row_deleted(path)
-                self.row_inserted(path, rowref)
-                self.row_has_child_toggled(path, rowref)
+                treepath = Gtk.TreePath(path)
+                self.row_deleted(treepath)
+                self.row_inserted(treepath, rowref)
+                self.row_has_child_toggled(treepath, rowref)
 
             elif act == "added":
                 try:
                     path = self.on_get_path(node)
-                except:
+                except Exception:
                     continue  # node is not part of model, ignore it
                 rowref = self.create_tree_iter(node)
 
-                self.row_inserted(path, rowref)
+                treepath = Gtk.TreePath(path)
+                self.row_inserted(treepath, rowref)
                 parent = node.get_parent()
                 if len(parent.get_children()) == 1:
                     rowref2 = self.create_tree_iter(parent)
-                    self.row_has_child_toggled(path[:-1], rowref2)
-                self.row_has_child_toggled(path, rowref)
+                    self.row_has_child_toggled(
+                        Gtk.TreePath(path[:-1]), rowref2)
+                self.row_has_child_toggled(treepath, rowref)
 
             elif act == "removed":
                 parent = action[1]
@@ -307,50 +331,58 @@ class BaseTreeModel (gtk.GenericTreeModel):
 
                 try:
                     parent_path = self.on_get_path(parent)
-                except:
+                except Exception:
                     continue  # node is not part of model, ignore it
                 path = parent_path + (index,)
 
-                self.row_deleted(path)
+                self.row_deleted(Gtk.TreePath(path))
                 rowref = self.create_tree_iter(parent)
                 if len(parent.get_children()) == 0:
-                    self.row_has_child_toggled(parent_path, rowref)
+                    self.row_has_child_toggled(
+                        Gtk.TreePath(parent_path), rowref)
 
         # notify listeners that changes in the model have ended
         self.emit("node-changed-end", nodes)
 
     #=====================================
-    # gtk.GenericTreeModel implementation
+    # Gtk.TreeModel virtual method implementation
 
-    def on_get_flags(self):
+    def do_get_flags(self):
         """Returns the flags of this treemodel"""
-        return gtk.TREE_MODEL_ITERS_PERSIST
+        return Gtk.TreeModelFlags.ITERS_PERSIST
 
-    def on_get_n_columns(self):
+    def do_get_n_columns(self):
         """Returns the number of columns in a treemodel"""
         return len(self._columns)
 
-    def on_get_column_type(self, index):
+    def do_get_column_type(self, index):
         """Returns the type of a column in the treemodel"""
         return self._columns[index].type
 
     def on_get_iter(self, path):
-        """Returns the node of a path"""
-        if path[0] >= len(self._roots):
+        """Returns the node of a path tuple"""
+        if len(path) == 0 or path[0] >= len(self._roots):
             return None
 
         node = self._roots[path[0]]
 
         for i in path[1:]:
             if i >= len(node.get_children()):
-                print path
-                raise ValueError()
+                return None
             node = node.get_children()[i]
 
         return node
 
+    def do_get_iter(self, path):
+        """Converts Gtk.TreePath into (bool, Gtk.TreeIter)"""
+        indices = path.get_indices()
+        node = self.on_get_iter(indices)
+        if node is None:
+            return (False, None)
+        return (True, self.create_tree_iter(node))
+
     def on_get_path(self, rowref):
-        """Returns the path of a rowref"""
+        """Returns the path tuple of a node"""
         if rowref is None:
             return ()
 
@@ -365,12 +397,19 @@ class BaseTreeModel (gtk.GenericTreeModel):
 
         return tuple(reversed(path))
 
-    def on_get_value(self, rowref, column):
+    def do_get_path(self, it):
+        """Returns the Gtk.TreePath of a Gtk.TreeIter"""
+        rowref = self.get_user_data(it)
+        if rowref is None:
+            return Gtk.TreePath()
+        return Gtk.TreePath(self.on_get_path(rowref))
+
+    def do_get_value(self, it, column):
         """Returns a value from a row in the treemodel"""
+        rowref = self.get_user_data(it)
         return self.get_column(column).get_value(rowref)
 
-    def on_iter_next(self, rowref):
-        """Returns the next sibling of a rowref"""
+    def _iter_next_node(self, rowref):
         parent = rowref.get_parent()
 
         if parent is None or rowref in self._root_set:
@@ -389,64 +428,86 @@ class BaseTreeModel (gtk.GenericTreeModel):
         else:
             return children[order+1]
 
-    def on_iter_children(self, parent):
-        """Returns the first child of a treeiter"""
-        if parent is None:
-            if len(self._roots) > 0:
-                return self._roots[0]
-            else:
-                return None
-        elif self._nested and len(parent.get_children()) > 0:
-            return parent.get_children()[0]
-        else:
-            return None
+    def do_iter_next(self, it):
+        """Returns (bool, Gtk.TreeIter) for next sibling"""
+        rowref = self.get_user_data(it)
+        if rowref is None:
+            return (False, None)
+        nxt = self._iter_next_node(rowref)
+        if nxt is None:
+            return (False, None)
+        new_it = self.create_tree_iter(nxt)
+        it.stamp = new_it.stamp
+        it.user_data = new_it.user_data
+        return (True, it)
 
-    def on_iter_has_child(self, rowref):
-        """Returns True of treeiter has children"""
+    def do_iter_children(self, parent):
+        """Returns (bool, Gtk.TreeIter) for first child of parent"""
+        rowref = self.get_user_data(parent) if parent is not None else None
+        if rowref is None:
+            if len(self._roots) > 0:
+                return (True, self.create_tree_iter(self._roots[0]))
+            else:
+                return (False, None)
+        elif self._nested and len(rowref.get_children()) > 0:
+            return (True, self.create_tree_iter(rowref.get_children()[0]))
+        else:
+            return (False, None)
+
+    def do_iter_has_child(self, it):
+        """Returns True if treeiter has children"""
+        rowref = self.get_user_data(it)
+        if rowref is None:
+            return False
         return self._nested and rowref.has_children()
 
-    def on_iter_n_children(self, rowref):
+    def do_iter_n_children(self, it):
         """Returns the number of children of a treeiter"""
-        if rowref is None:
+        if it is None:
             return len(self._roots)
         if not self._nested:
             return 0
-
+        rowref = self.get_user_data(it)
+        if rowref is None:
+            return 0
         return len(rowref.get_children())
 
-    def on_iter_nth_child(self, parent, n):
-        """Returns the n'th child of a treeiter"""
-        if parent is None:
-            if n >= len(self._roots):
-                return None
+    def do_iter_nth_child(self, parent, n):
+        """Returns (bool, Gtk.TreeIter) for n'th child of parent"""
+        rowref = self.get_user_data(parent) if parent is not None else None
+        if rowref is None:
+            if n < 0 or n >= len(self._roots):
+                return (False, None)
             else:
-                return self._roots[n]
+                return (True, self.create_tree_iter(self._roots[n]))
         elif not self._nested:
-            return None
+            return (False, None)
         else:
-            children = parent.get_children()
-            if n >= len(children):
-                print "out of bounds", parent.get_title(), n
-                return None
+            children = rowref.get_children()
+            if n < 0 or n >= len(children):
+                return (False, None)
             else:
-                return children[n]
+                return (True, self.create_tree_iter(children[n]))
 
-    def on_iter_parent(self, child):
-        """Returns the parent of a treeiter"""
-        if child in self._root_set:
-            return None
+    def do_iter_parent(self, child):
+        """Returns (bool, Gtk.TreeIter) for parent of child"""
+        rowref = self.get_user_data(child)
+        if rowref is None or rowref in self._root_set:
+            return (False, None)
         else:
-            parent = child.get_parent()
-            return parent
+            parent = rowref.get_parent()
+            if parent is None:
+                return (False, None)
+            return (True, self.create_tree_iter(parent))
 
 
-gobject.type_register(BaseTreeModel)
-gobject.signal_new("node-changed-start", BaseTreeModel,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("node-changed-end", BaseTreeModel,
-                   gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
+GObject.type_register(BaseTreeModel)
+GObject.signal_new("node-changed-start", BaseTreeModel,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("node-changed-end", BaseTreeModel,
+                   GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
 
 
 class KeepNoteTreeModel (BaseTreeModel):

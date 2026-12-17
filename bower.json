@@ -2,11 +2,12 @@
   "name": "keepnote",
   "version": "0.7.9",
   "authors": [
-    "Matt Rasmussen <matt.rasmus@gmail.com>"
+    "Jack Chahar <jackchahar59@gmail.com>",
+    "Matt Rasmussen <matt.rasmus@gmail.com> (Original KeepNote)"
   ],
-  "description": "Note-taking and organization",
-  "license": "MIT",
-  "homepage": "http://keepnote.org",
+  "description": "Note-taking and organization (Python 3 & GTK 3 modernized edition)",
+  "license": "GPL-2.0-or-later",
+  "homepage": "mailto:jackchahar59@gmail.com",
   "private": true,
   "ignore": [
     "**/.*",

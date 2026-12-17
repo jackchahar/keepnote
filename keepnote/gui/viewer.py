@@ -7,12 +7,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -28,10 +31,10 @@
 import uuid
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
-import gobject
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import GObject
+from gi.repository import Gtk
 
 # keepnote imports
 import keepnote
@@ -41,13 +44,13 @@ from keepnote import notebook as notebooklib
 _ = keepnote.translate
 
 
-class Viewer (gtk.VBox):
+class Viewer (Gtk.VBox):
 
     def __init__(self, app, parent, viewerid=None, viewer_name="viewer"):
-        gtk.VBox.__init__(self, False, 0)
+        Gtk.VBox.__init__(self, homogeneous=False, spacing=0)
         self._app = app
         self._main_window = parent
-        self._viewerid = viewerid if viewerid else unicode(uuid.uuid4())
+        self._viewerid = viewerid if viewerid else str(uuid.uuid4())
         self._viewer_name = viewer_name
 
         self._notebook = None
@@ -60,7 +63,7 @@ class Viewer (gtk.VBox):
         return self._viewerid
 
     def set_id(self, viewerid):
-        self._viewerid = viewerid if viewerid else unicode(uuid.uuid4())
+        self._viewerid = viewerid if viewerid else str(uuid.uuid4())
 
     def get_name(self):
         return self._viewer_name
@@ -161,16 +164,16 @@ class Viewer (gtk.VBox):
         pass
 
 
-gobject.type_register(Viewer)
-gobject.signal_new("error", Viewer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (str, object))
-gobject.signal_new("status", Viewer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (str, str))
-gobject.signal_new("history-changed", Viewer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
-gobject.signal_new("window-request", Viewer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (str,))
-gobject.signal_new("modified", Viewer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (bool,))
-gobject.signal_new("current-node", Viewer, gobject.SIGNAL_RUN_LAST,
-                   gobject.TYPE_NONE, (object,))
+GObject.type_register(Viewer)
+GObject.signal_new("error", Viewer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (str, object))
+GObject.signal_new("status", Viewer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (str, str))
+GObject.signal_new("history-changed", Viewer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))
+GObject.signal_new("window-request", Viewer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (str,))
+GObject.signal_new("modified", Viewer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (bool,))
+GObject.signal_new("current-node", Viewer, GObject.SignalFlags.RUN_LAST,
+                   GObject.TYPE_NONE, (object,))

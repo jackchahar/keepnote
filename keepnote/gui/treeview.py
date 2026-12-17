@@ -6,12 +6,15 @@
 """
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -24,10 +27,12 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gobject
-import gtk
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('Gdk', '3.0')
+from gi.repository import Gdk
+from gi.repository import GObject
+from gi.repository import Gtk
 
 # keepnote imports
 from keepnote.gui import treemodel
@@ -51,7 +56,7 @@ class KeepNoteTreeView (basetreeview.KeepNoteBaseTreeView):
         self.connect("button-press-event", self.on_button_press)
 
         # selection config
-        self.get_selection().set_mode(gtk.SELECTION_MULTIPLE)
+        self.get_selection().set_mode(Gtk.SelectionMode.MULTIPLE)
 
         self.set_headers_visible(False)
 
@@ -73,7 +78,7 @@ class KeepNoteTreeView (basetreeview.KeepNoteBaseTreeView):
             return
 
         # create the treeview column
-        self.column = gtk.TreeViewColumn()
+        self.column = Gtk.TreeViewColumn()
         self.column.set_clickable(False)
         self.append_column(self.column)
 
@@ -93,9 +98,9 @@ class KeepNoteTreeView (basetreeview.KeepNoteBaseTreeView):
         if self.editing_path:
             return
 
-        if event.keyval == gtk.keysyms.Delete:
+        if event.keyval == Gdk.KEY_Delete:
             self.emit("delete-node", self.get_selected_nodes())
-            self.stop_emission("key-release-event")
+            self.stop_emission_by_name("key-release-event")
 
     def on_button_press(self, widget, event):
         """Process context popup menu"""
@@ -103,7 +108,8 @@ class KeepNoteTreeView (basetreeview.KeepNoteBaseTreeView):
             # popup menu
             return self.popup_menu(event.x, event.y, event.button, event.time)
 
-        if event.button == 1 and event.type == gtk.gdk._2BUTTON_PRESS:
+        if (event.button == 1 and
+                event.type == Gdk.EventType.DOUBLE_BUTTON_PRESS):
             nodes = self.get_selected_nodes()
             if len(nodes) > 0:
                 # double click --> goto node
@@ -132,12 +138,13 @@ class KeepNoteTreeView (basetreeview.KeepNoteBaseTreeView):
             self._setup_columns()
 
             if root.get_attr("expanded", True):
-                self.expand_to_path((0,))
+                self.expand_to_path(Gtk.TreePath((0,)))
 
     def edit_node(self, node):
         path = treemodel.get_path_from_node(
             self.model, node,
             self.rich_model.get_node_column_pos())
-        gobject.idle_add(lambda: self.set_cursor_on_cell(
-            path, self.column, self.title_text, True))
-        #gobject.idle_add(lambda: self.scroll_to_cell(path))
+        if path is not None:
+            GObject.idle_add(lambda: self.set_cursor_on_cell(
+                Gtk.TreePath(path), self.column, self.title_text, True))
+        #GObject.idle_add(lambda: self.scroll_to_cell(path))

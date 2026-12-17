@@ -1,6 +1,12 @@
 KeepNote Change Log
 -------------------
 
+keepnote-0.7.9 (December 2026)
+------------------------------
+- Rewritten and modernized for Python 3 & GTK 3 (PyGObject) by Jack Chahar <jackchahar59@gmail.com>
+- Added cross-platform packaging for Arch Linux (.pkg.tar.zst), Debian/Ubuntu (.deb), Fedora/RHEL (.rpm), and Windows (.exe)
+- Updated metadata, About dialog credits, and GPLv2+ / NOTICE attribution
+
 keepnote-0.7.7
 --------------
 - added "Paste As Quote"

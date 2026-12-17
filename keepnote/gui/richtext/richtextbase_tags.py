@@ -8,12 +8,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -26,16 +29,16 @@
 #
 
 # pygtk imports
-import pygtk
-pygtk.require('2.0')
-import gtk
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
 
 
 #=============================================================================
 # tags and tag table
 
 
-class RichTextBaseTagTable (gtk.TextTagTable):
+class RichTextBaseTagTable (Gtk.TextTagTable):
     """A tag table for a RichTextBuffer"""
 
     # Class Tags:
@@ -44,7 +47,7 @@ class RichTextBaseTagTable (gtk.TextTagTable):
     # two sizes, or two justifications.
 
     def __init__(self):
-        gtk.TextTagTable.__init__(self)
+        Gtk.TextTagTable.__init__(self)
 
         self._tag_classes = {}
         self._tag2class = {}
@@ -61,7 +64,7 @@ class RichTextBaseTagTable (gtk.TextTagTable):
             self._buffers.remove(buf)
 
     def remove(self, tag):
-        gtk.TextTagTable.remove(self, tag)
+        Gtk.TextTagTable.remove(self, tag)
         if tag in self._expiring_tags:
             self._expiring_tags.remove(tag)
         cls = self._tag2class[tag]
@@ -100,12 +103,12 @@ class RichTextBaseTagTable (gtk.TextTagTable):
 
         # test to see if name is directly in table
         #  modifications and justifications are directly stored
-        tag = gtk.TextTagTable.lookup(self, name)
+        tag = Gtk.TextTagTable.lookup(self, name)
         if tag:
             return tag
 
         # make tag from scratch
-        for tag_class in self._tag_classes.itervalues():
+        for tag_class in self._tag_classes.values():
             if tag_class.class_type.is_name(name):
                 tag = tag_class.class_type.make_from_name(name)
                 self.tag_class_add(tag_class.name, tag)
@@ -182,13 +185,13 @@ class RichTextTagClass (object):
         self.exclusive = exclusive
 
 
-class RichTextTag (gtk.TextTag):
+class RichTextTag (Gtk.TextTag):
     """A TextTag in a RichTextBuffer"""
     def __init__(self, name, **kargs):
-        gtk.TextTag.__init__(self, name)
+        Gtk.TextTag.__init__(self, name=name)
         self._count = 0
 
-        for key, val in kargs.iteritems():
+        for key, val in kargs.items():
             self.set_property(key.replace("_", "-"), val)
 
     def expires(self):

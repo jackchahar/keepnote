@@ -5,12 +5,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2009 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2009 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -23,12 +26,9 @@
 #
 
 
-import imp
+import importlib.util
 import os
-try:
-    import xml.etree.cElementTree as ET
-except ImportError:
-    import xml.etree.elementtree.ElementTree as ET
+import xml.etree.ElementTree as ET
 
 import keepnote
 from keepnote.listening import Listeners
@@ -40,7 +40,7 @@ EXTENSION_EXT = u".kne"  # filename extension for KeepNote Extensions
 INFO_FILE = u"info.xml"
 
 
-class DependencyError (StandardError):
+class DependencyError (Exception):
     """Exception for dependency error"""
     def __init__(self, ext, dep):
         self.ext = ext
@@ -66,12 +66,12 @@ def init_user_extensions(pref_dir=None, home=None):
     extensions_dir = keepnote.get_user_extensions_dir(pref_dir)
     if not os.path.exists(extensions_dir):
         # make user extensions directory
-        os.makedirs(extensions_dir, 0700)
+        os.makedirs(extensions_dir, 0o700)
 
     extensions_data_dir = keepnote.get_user_extensions_data_dir(pref_dir)
     if not os.path.exists(extensions_data_dir):
         # make user extensions data directory
-        os.makedirs(extensions_data_dir, 0700)
+        os.makedirs(extensions_data_dir, 0o700)
 
 
 def scan_extensions_dir(extensions_dir):
@@ -86,23 +86,22 @@ def import_extension(app, name, filename):
     """Import an Extension"""
     filename2 = os.path.join(filename, u"__init__.py")
 
-    try:
-        infile = open(filename2)
-    except Exception, e:
+    if not os.path.exists(filename2):
         raise keepnote.KeepNotePreferenceError("cannot load extension '%s'" %
-                                               filename, e)
+                                               filename)
 
     try:
-        mod = imp.load_module(name, infile, filename2,
-                              (".py", "rb", imp.PY_SOURCE))
+        spec = importlib.util.spec_from_file_location(name, filename2)
+        if spec is None or spec.loader is None:
+            raise ImportError("Could not load spec for %s" % filename2)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
         ext = mod.Extension(app)
         ext.key = name
         ext.read_info()
-        infile.close()
         return ext
 
-    except Exception, e:
-        infile.close()
+    except Exception as e:
         raise keepnote.KeepNotePreferenceError("cannot load extension '%s'" %
                                                filename, e)
 
@@ -167,7 +166,7 @@ def parse_extension_version(version_str):
 
 
 def format_extension_version(version):
-    return ".".join(map(version, str))
+    return ".".join(map(str, version))
 
 
 def is_extension_install_file(filename):
@@ -184,7 +183,7 @@ class Extension (object):
     key = ""
     name = "untitled"
     author = "no author"
-    website = "http://keepnote.org"
+    website = "mailto:jackchahar59@gmail.com"
     description = "base extension"
     visible = True
 

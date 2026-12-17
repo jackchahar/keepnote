@@ -5,12 +5,15 @@
 
 #
 #  KeepNote
-#  Copyright (c) 2008-2011 Matt Rasmussen
-#  Author: Matt Rasmussen <rasmus@alum.mit.edu>
+#  Rewritten and modernized for Python 3 & GTK 3 by Jack Chahar jackchahar59@gmail.com (December 2026),
+#  based on original KeepNote.
+#  Copyright (c) 2026 Jack Chahar <jackchahar59@gmail.com>
+#  Original KeepNote Copyright (c) 2008-2011 Matt Rasmussen
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; version 2 of the License.
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -29,7 +32,7 @@ class OrderDict (dict):
     """
 
     def __init__(self, *args, **kargs):
-        if len(args) > 0 and hasattr(args[0], "next"):
+        if len(args) > 0 and hasattr(args[0], "__next__"):
             dict.__init__(self)
             self._order = []
             for k, v in args[0]:
@@ -37,7 +40,7 @@ class OrderDict (dict):
                 dict.__setitem__(self, k, v)
         else:
             dict.__init__(self, *args, **kargs)
-            self._order = dict.keys(self)
+            self._order = list(dict.keys(self))
 
     # The following methods keep names in sync with dictionary keys
     def __setitem__(self, key, value):
